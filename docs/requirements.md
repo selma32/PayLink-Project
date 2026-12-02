@@ -542,19 +542,6 @@ system: requirements, design diagrams, and the Docker and CI foundation.
 **When** PayLink sends a mobile top-up request to TopUpNet\
 **Then** the system sends the request using a REST API with JSON format
 
-> Scenario 4: **Handle the TopUpNet asynchronous response**\
-**Given** PayLink has sent a mobile top-up request to TopUpNet\
-**When** TopUpNet first responds with "accepted" and later sends a callback containing "success" or "failed"\
-**Then** the payment stays in SentToBiller after "accepted" until the final callback arrives\
-**And** if the callback contains "success", the payment becomes Completed\
-**And** if the callback contains "failed", the payment becomes Failed
-
-> Scenario 5: **Live biller timeout**\
-**Given** PayLink has sent a payment request to a live biller\
-**When** the biller does not respond within 10 seconds\
-**Then** the payment state becomes Unknown\
-**And** the held funds remain held and are not automatically released or refunded
-
 > Scenario 6: **All three mandatory billers are supported**\
 **Given** ElectroCo, AquaCo and TopUpNet are configured as supported billers\
 **When** customers initiate payments through their respective services\
