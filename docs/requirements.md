@@ -556,34 +556,22 @@ system: requirements, design diagrams, and the Docker and CI foundation.
 **And** the held funds are released\
 **And** the payment is not marked as Completed
 
-> Scenario 6: **Live biller timeout**\
-**Given** PayLink has sent a payment request to a live biller\
-**When** the biller does not respond within 10 seconds\
-**Then** the payment state becomes Unknown\
-**And** the held funds remain held and are not automatically released or refunded
-
-> Scenario 7: **All three mandatory billers are supported**\
+> Scenario 6: **All three mandatory billers are supported**\
 **Given** ElectroCo, AquaCo and TopUpNet are configured as supported billers\
 **When** customers initiate payments through their respective services\
 **Then** PayLink supports all three billers using their specified protocols and formats
 
-> Scenario 8: **Optional NetCo batch integration**\
+> Scenario 7: **Optional NetCo batch integration**\
 **Given** NetCo batch integration has been implemented and enabled\
 **When** PayLink processes internet bill payments through NetCo\
 **Then** PayLink uploads the payments in a daily CSV batch file\
 **And** it processes the result file received the following morning
 
-> Scenario 9: **Add a new biller without modifying existing modules**\
+> Scenario 8: **Add a new biller without modifying existing modules**\
 **Given** a new biller must be added to PayLink\
 **When** the new biller is integrated into the system\
 **Then** only a new adapter and its configuration are added\
 **And** existing modules do not require modification
-
-> Scenario 10: **NetCo is optional**\
-**Given** NetCo batch integration has not been implemented\
-**When** the system is evaluated against FR-15\
-**Then** FR-15 is still considered satisfied, provided that ElectroCo, AquaCo and TopUpNet are supported
-
 
 ### US-16: Fee calculation (FR-16, Must)
 **As** a customer,
