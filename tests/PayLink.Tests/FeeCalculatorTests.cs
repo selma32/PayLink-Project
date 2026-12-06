@@ -40,4 +40,16 @@ public class FeeCalculatorTests
         // Assert
         Assert.Equal(1.50m, fee);
     }
+    [Fact]
+    public void CalculateFee_MobileTopUp_AppliesMinimumFee()
+    {
+        // Arrange
+        var calculator = new FeeCalculator();
+
+        // Act
+        var fee = calculator.CalculateFee("MobileTopUp", 50m);
+
+        // Assert
+        Assert.Equal(1m, fee);
+    }
 }
