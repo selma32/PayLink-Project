@@ -73,4 +73,25 @@ public class FeeCalculatorTests
 
         Assert.Equal(4m, result);
     }
+    [Fact]
+    public void CalculateFee_PromotionalBillerDuringPromotion_ReturnsZero()
+    {
+        var settings = new FeeSettings
+        {
+            PromotionalBiller = "BillerA",
+            PromotionStartDate = new DateTime(2026, 12, 1),
+            PromotionEndDate = new DateTime(2026, 12, 31)
+        };
+
+        var calculator = new FeeCalculator(settings);
+
+        decimal fee = calculator.CalculateFee(
+            "Electricity",
+            100m,
+            "BillerA",
+            new DateTime(2026, 12, 7)
+        );
+
+        Assert.Equal(0m, fee);
+    }
 }

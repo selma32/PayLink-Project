@@ -2,8 +2,34 @@ namespace PayLink.Api.Fees;
 
 public class FeeCalculator
 {
+    private readonly FeeSettings _settings;
+    public FeeCalculator()
+        : this(new FeeSettings())
+    {
+    }
+    public FeeCalculator(FeeSettings settings)
+    {
+        _settings = settings;
+    }
+
     public decimal CalculateFee(string serviceType, decimal amount)
     {
+        return CalculateFee(serviceType, amount, null, DateTime.Now);
+    }
+
+    public decimal CalculateFee(
+        string serviceType,
+        decimal amount,
+        string? biller,
+        DateTime transactionDate)
+    {
+        if (biller == _settings.PromotionalBiller &&
+            transactionDate.Date >= _settings.PromotionStartDate.Date &&
+            transactionDate.Date <= _settings.PromotionEndDate.Date)
+        {
+            return 0m;
+        }
+
         if (serviceType == "Electricity" || serviceType == "Water")
         {
             return 2.50m;
@@ -17,12 +43,7 @@ public class FeeCalculator
 
         if (serviceType == "Internet")
         {
-            if (amount <= 200m)
-            {
-                return 2m;
-            }
-
-            return 4m;
+            return amount <= 200m ? 2m : 4m;
         }
 
         return 0m;
