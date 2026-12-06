@@ -14,5 +14,30 @@ public class FeeCalculatorTests
 
         // Assert
         Assert.Equal(2.50m, fee);
+
+    }
+    [Fact]
+    public void CalculateFee_Water_Returns250()
+    {
+        // Arrange
+        var calculator = new FeeCalculator();
+
+        // Act
+        var fee = calculator.CalculateFee("Water", 100m);
+
+        // Assert
+        Assert.Equal(2.50m, fee);
+    }
+    [Fact]
+    public void CalculateFee_MobileTopUp_ReturnsPercentageFee()
+    {
+        // Arrange
+        var calculator = new FeeCalculator();
+
+        // Act
+        var fee = calculator.CalculateFee("MobileTopUp", 100m);
+
+        // Assert
+        Assert.Equal(1.50m, fee);
     }
 }
