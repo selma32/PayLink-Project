@@ -48,4 +48,8 @@ public class FeeCalculator
 
         return 0m;
     }
+    public decimal CalculateAgentCommission(decimal serviceFee)
+    {
+        return serviceFee * 0.40m;
+    }
 }
