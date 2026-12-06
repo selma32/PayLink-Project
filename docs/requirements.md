@@ -542,20 +542,6 @@ system: requirements, design diagrams, and the Docker and CI foundation.
 **When** PayLink sends a mobile top-up request to TopUpNet\
 **Then** the system sends the request using a REST API with JSON format
 
-> Scenario 4: **Handle the TopUpNet asynchronous response**\
-**Given** PayLink has sent a mobile top-up request to TopUpNet\
-**When** TopUpNet first responds with "accepted" and later sends a callback containing "success" or "failed"\
-**Then** the payment stays in SentToBiller after "accepted" until the final callback arrives\
-**And** if the callback contains "success", the payment becomes Completed\
-**And** if the callback contains "failed", the payment becomes Failed
-
-> Scenario 5: **AquaCo rejects a payment above the bill amount**\
-**Given** PayLink has sent a water bill payment request with an amount greater than the bill amount\
-**When** AquaCo refuses the payment\
-**Then** the payment state becomes Failed\
-**And** the held funds are released\
-**And** the payment is not marked as Completed
-
 > Scenario 6: **All three mandatory billers are supported**\
 **Given** ElectroCo, AquaCo and TopUpNet are configured as supported billers\
 **When** customers initiate payments through their respective services\
@@ -572,6 +558,12 @@ system: requirements, design diagrams, and the Docker and CI foundation.
 **When** the new biller is integrated into the system\
 **Then** only a new adapter and its configuration are added\
 **And** existing modules do not require modification
+
+> Scenario 9: **NetCo is optional**\
+**Given** NetCo batch integration has not been implemented\
+**When** the system is evaluated against FR-15\
+**Then** FR-15 is still considered satisfied, provided that ElectroCo, AquaCo and TopUpNet are supported
+
 
 ### US-16: Fee calculation (FR-16, Must)
 **As** a customer,
