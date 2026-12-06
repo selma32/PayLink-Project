@@ -9,6 +9,13 @@ public class FeeCalculator
             return 2.50m;
         }
 
+        if (serviceType == "MobileTopUp")
+        {
+            decimal fee = amount * 0.015m;
+
+            return Math.Max(fee, 1m);
+        }
+
         return 0m;
     }
 }
