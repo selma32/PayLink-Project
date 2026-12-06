@@ -94,4 +94,13 @@ public class FeeCalculatorTests
 
         Assert.Equal(0m, fee);
     }
+    [Fact]
+    public void CalculateAgentCommission_Returns40PercentOfServiceFee()
+    {
+        var calculator = new FeeCalculator();
+
+        decimal commission = calculator.CalculateAgentCommission(2.50m);
+
+        Assert.Equal(1.00m, commission);
+    }
 }
