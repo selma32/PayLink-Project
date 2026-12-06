@@ -52,4 +52,16 @@ public class FeeCalculatorTests
         // Assert
         Assert.Equal(1m, fee);
     }
+    [Fact]
+    public void CalculateFee_Internet_Amount200_Returns2()
+    {
+        // Arrange
+        var calculator = new FeeCalculator();
+
+        // Act
+        var fee = calculator.CalculateFee("Internet", 200m);
+
+        // Assert
+        Assert.Equal(2m, fee);
+    }
 }
