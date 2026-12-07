@@ -9,7 +9,13 @@ public class PaymentService
     public Payment CreatePayment(PaymentRequest request)
     {
         var existing = _repository.FindByKey(request.CustomerId, request.IdempotencyKey);
-        return existing ?? CreateNew(request);
+        if (existing is not null)
+        {
+            if (existing.RequestHash != request.Hash())
+                throw new IdempotencyConflictException();
+            return existing;
+        }
+        return CreateNew(request);
     }
 
     private Payment CreateNew(PaymentRequest request)
@@ -20,7 +26,8 @@ public class PaymentService
             CustomerId = request.CustomerId,
             ServiceId = request.ServiceId,
             BillAmount = request.BillAmount,
-            IdempotencyKey = request.IdempotencyKey
+            IdempotencyKey = request.IdempotencyKey,
+            RequestHash = request.Hash()
         };
         _repository.Add(payment);
         return payment;

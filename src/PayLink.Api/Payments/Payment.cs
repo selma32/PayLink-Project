@@ -8,5 +8,6 @@ public class Payment
     public required Guid ServiceId { get; init; }
     public decimal BillAmount { get; init; }
     public required string IdempotencyKey { get; init; }
+    public required string RequestHash { get; init; }
     public PaymentState Status { get; set; } = PaymentState.Initiated;
 }
