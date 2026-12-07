@@ -19,7 +19,7 @@ public class ElectroCoClient
             using var response = await _http.GetAsync($"/bills/{meterNumber}", cts.Token);
             return new BillerResult(BillerOutcome.Success);
         }
-        catch(OperationCanceledException)
+        catch (OperationCanceledException)
         {
             return new BillerResult(BillerOutcome.Timeout);
         }

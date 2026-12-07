@@ -20,9 +20,9 @@ public class ElectroCoClientTests
     public async Task GetBill_WhenBillerIsSlowerThanTimeout_ReturnsTimeout()
     {
         //Arrange
-        var http = new HttpClient(new SlowHandler()){BaseAddress = new Uri("http://localhost")};
+        var http = new HttpClient(new SlowHandler()) { BaseAddress = new Uri("http://localhost") };
         var client = new ElectroCoClient(http, TimeSpan.FromMilliseconds(100));
-    
+
         //Act
         var result = await client.GetBillerAsync("12345");
 
