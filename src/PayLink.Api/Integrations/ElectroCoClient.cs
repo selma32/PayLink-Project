@@ -5,9 +5,27 @@ public record BillerResult(BillerOutcome Outcome);
 
 public class ElectroCoClient
 {
-    public ElectroCoClient(HttpClient http, TimeSpan timeout){}
+    private readonly HttpClient _http;
+    private readonly TimeSpan _timeout;
 
-    public Task<BillerResult> GetBillerAsync(string meterNumber)
-    => throw new NotImplementedException();
+    public ElectroCoClient(HttpClient http, TimeSpan timeout)
+    {
+        _http = http;
+        _timeout = timeout;
+    }
+
+    public async Task<BillerResult> GetBillerAsync(string meterNumber)
+    {
+        using var cts = new CancellationTokenSource(_timeout);
+        try
+        {
+            await _http.GetAsync($"/bills/{meterNumber}", cts.Token);
+            return new BillerResult(BillerOutcome.Success);
+        }
+        catch(OperationCanceledException)
+        {
+            return new BillerResult(BillerOutcome.Timeout);
+        }
+    }
 }
 
