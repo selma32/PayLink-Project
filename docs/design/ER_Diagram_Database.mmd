@@ -1,6 +1,8 @@
-%% PayLink - final3 ER diagram (21 tables)
+%% PayLink - final3 ER diagram (22 tables)
 %% Base: er2 (compact). Added from er1: fee_tiers, commissions, payment_inputs, typed settings.
 %% Conventions:
+%%  - Status and type values are written in CAPITALS here for readability. In the database they are
+%%    stored as the C# enum names (for example FundsHeld, SentToBiller), the same as the state diagram.
 %%  - All money columns are decimal(12,2) (exact decimal, never float).
 %%  - NO balance column anywhere: balances = SUM(ledger_entries.amount) per wallet and bucket (FR-5).
 %%  - created_by / reviewed_by / updated_by columns are FKs to users.id (not all drawn, for readability).
@@ -15,6 +17,7 @@
 %%    Payment status changes use a conditional UPDATE ... WHERE status = expected state
 %%    (check rows affected = 1), so a duplicate callback cannot complete a payment twice.
 %%  - Constraints to create in migrations (Mermaid cannot draw composite or filtered keys):
+%%      refund_requests: UNIQUE (payment_id) WHERE status IN (PENDING, APPROVED)
 %%      payments:   UNIQUE (customer_id, idempotency_key); idempotency_key, request_hash NOT NULL
 %%      topups:     UNIQUE (wallet_id, idempotency_key); idempotency_key, request_hash NOT NULL
 %%      wallets:    UNIQUE (user_id, wallet_type) WHERE user_id IS NOT NULL
