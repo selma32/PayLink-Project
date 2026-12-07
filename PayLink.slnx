@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/MockElectroCo/MockElectroCo.csproj" />
     <Project Path="src/PayLink.Api/PayLink.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
