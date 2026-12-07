@@ -9,13 +9,14 @@ public class PaymentService
     public Payment CreatePayment(PaymentRequest request)
     {
         var existing = _repository.FindByKey(request.CustomerId, request.IdempotencyKey);
-        if (existing is not null)
-        {
-            if (existing.RequestHash != request.Hash())
-                throw new IdempotencyConflictException();
-            return existing;
-        }
-        return CreateNew(request);
+        return existing is null ? CreateNew(request) : ReturnExisting(existing, request);
+    }
+
+    private static Payment ReturnExisting(Payment existing, PaymentRequest request)
+    {
+        if (existing.RequestHash != request.Hash())
+            throw new IdempotencyConflictException();
+        return existing;
     }
 
     private Payment CreateNew(PaymentRequest request)
