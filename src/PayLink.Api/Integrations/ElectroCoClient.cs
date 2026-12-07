@@ -1,8 +1,5 @@
 namespace PayLink.Integrations;
 
-public enum BillerOutcome { Success, Timeout }
-public record BillerResult(BillerOutcome Outcome);
-
 public class ElectroCoClient
 {
     private readonly HttpClient _http;
@@ -19,7 +16,7 @@ public class ElectroCoClient
         using var cts = new CancellationTokenSource(_timeout);
         try
         {
-            await _http.GetAsync($"/bills/{meterNumber}", cts.Token);
+            using var response = await _http.GetAsync($"/bills/{meterNumber}", cts.Token);
             return new BillerResult(BillerOutcome.Success);
         }
         catch(OperationCanceledException)
