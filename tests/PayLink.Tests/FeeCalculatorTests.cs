@@ -103,4 +103,29 @@ public class FeeCalculatorTests
 
         Assert.Equal(1.00m, commission);
     }
+
+    [Fact]
+    public void CalculateFee_UsesConfiguredFeeValues()
+    {
+        var settings = new FeeSettings
+        {
+            ElectricityWaterFixedFee = 3.25m,
+            MobileTopUpPercentage = 0.02m,
+            MobileTopUpMinimumFee = 1.50m,
+            InternetThreshold = 300m,
+            InternetFeeAtOrBelowThreshold = 2.75m,
+            InternetFeeAboveThreshold = 5m,
+            AgentCommissionPercentage = 0.50m
+        };
+
+        var calculator = new FeeCalculator(settings);
+
+        Assert.Equal(3.25m, calculator.CalculateFee("Electricity", 100m));
+        Assert.Equal(2m, calculator.CalculateFee("MobileTopUp", 100m));
+        Assert.Equal(1.50m, calculator.CalculateFee("MobileTopUp", 50m));
+        Assert.Equal(2.75m, calculator.CalculateFee("Internet", 300m));
+        Assert.Equal(5m, calculator.CalculateFee("Internet", 301m));
+        Assert.Equal(1.25m, calculator.CalculateAgentCommission(2.50m));
+    }
+
 }
