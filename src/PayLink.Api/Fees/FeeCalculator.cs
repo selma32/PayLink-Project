@@ -1,4 +1,3 @@
-
 namespace PayLink.Api.Fees;
 
 public class FeeCalculator
@@ -35,20 +34,23 @@ public class FeeCalculator
 
         if (serviceType == "Electricity" || serviceType == "Water")
         {
-            return _settings.ElectricityWaterFixedFee;
+            return RoundFee(_settings.ElectricityWaterFixedFee);
         }
 
         if (serviceType == "MobileTopUp")
         {
             decimal fee = amount * _settings.MobileTopUpPercentage;
-            return Math.Max(fee, _settings.MobileTopUpMinimumFee);
+
+            return RoundFee(
+                Math.Max(fee, _settings.MobileTopUpMinimumFee));
         }
 
         if (serviceType == "Internet")
         {
-            return amount <= _settings.InternetThreshold
-                ? _settings.InternetFeeAtOrBelowThreshold
-                : _settings.InternetFeeAboveThreshold;
+            return RoundFee(
+                amount <= _settings.InternetThreshold
+                    ? _settings.InternetFeeAtOrBelowThreshold
+                    : _settings.InternetFeeAboveThreshold);
         }
 
         return 0m;
@@ -57,5 +59,10 @@ public class FeeCalculator
     public decimal CalculateAgentCommission(decimal serviceFee)
     {
         return serviceFee * _settings.AgentCommissionPercentage;
+    }
+
+    private static decimal RoundFee(decimal fee)
+    {
+        return Math.Round(fee, 2, MidpointRounding.AwayFromZero);
     }
 }
