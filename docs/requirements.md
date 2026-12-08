@@ -174,7 +174,8 @@ system: requirements, design diagrams, and the Docker and CI foundation.
 > Scenario 1: **Every balance change creates an entry**\
 **Given** a wallet with a known balance\
 **When** any money movement happens (top-up, hold, charge, release, refund, fee, commission)\
-**Then** a new ledger entry is created for it\
+**Then** the required ledger entries are created for the movement
+And all entries belonging to the same movement share the same transaction ID\
 **And** the entry records the wallet, type, amount, balance bucket (available or held), related payment reference (if any), timestamp and who caused it
 
 > Scenario 2: **Balance is computed from the ledger**\
@@ -1166,3 +1167,6 @@ Decision: No. Only Failed payments (the biller side) are counted.
 
 **Q37. What counts as "a day" in the daily report? (US-28)**\
 Decision: Cairo time (Africa/Cairo), from midnight to midnight.
+
+**Q38. Which payments count toward the daily payment limit? (US-18)**
+Decision: Payments in FundsHeld, SentToBiller, Unknown and Completed count. Rejected, Failed and Refunded payments do not. A day is a Cairo-time day (Africa/Cairo), midnight to midnight.
