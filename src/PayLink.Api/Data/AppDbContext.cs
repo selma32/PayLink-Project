@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PayLink.Api.Accounts;
+using PayLink.Api.Billers;
 
 namespace PayLink.Api.Data;
 
@@ -10,6 +11,9 @@ public class AppDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+    public DbSet<Biller> Billers => Set<Biller>();
+    public DbSet<BillerService> BillerServices => Set<BillerService>();
+    public DbSet<ServiceInputField> ServiceInputFields => Set<ServiceInputField>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -31,6 +35,8 @@ public class AppDbContext : DbContext
             e.Property(w => w.WalletType).HasConversion<string>().HasMaxLength(30);
             e.Property(w => w.Currency).HasMaxLength(3);
             e.HasOne<User>().WithMany().HasForeignKey(w => w.UserId)   // a wallet belongs to a user
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Biller>().WithMany().HasForeignKey(w => w.BillerId)
                 .OnDelete(DeleteBehavior.Restrict);
 
 
@@ -77,5 +83,38 @@ public class AppDbContext : DbContext
             e.HasOne<LedgerEntry>().WithMany().HasForeignKey(l => l.ReversesEntryId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
+
+        // ----- billers -----
+        b.Entity<Biller>(e =>
+        {
+            e.HasIndex(x => x.Code).IsUnique();                 // no two billers with the same code
+            e.Property(x => x.Code).HasMaxLength(30);
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.BaseUrl).HasMaxLength(300);
+            e.Property(x => x.Category).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.IntegrationType).HasConversion<string>().HasMaxLength(20);
+        });
+
+        // ----- biller_services -----
+        b.Entity<BillerService>(e =>
+       {
+           e.Property(x => x.Name).HasMaxLength(100);
+           e.Property(x => x.MinAmount).HasPrecision(12, 2);
+           e.Property(x => x.MaxAmount).HasPrecision(12, 2);
+           e.HasOne<Biller>().WithMany().HasForeignKey(x => x.BillerId)
+                .OnDelete(DeleteBehavior.Restrict);
+           e.ToTable(t => t.HasCheckConstraint("CK_BillerServices_MinMax", "\"MinAmount\" <= \"MaxAmount\""));
+       });
+
+        // ----- service_input_fields -----
+        b.Entity<ServiceInputField>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.FieldType).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(x => new { x.ServiceId, x.Name }).IsUnique();   // a service cannot list the same field twice
+            e.HasOne<BillerService>().WithMany().HasForeignKey(x => x.ServiceId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
     }
 }
