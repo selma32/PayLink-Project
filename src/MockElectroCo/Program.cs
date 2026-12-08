@@ -2,7 +2,7 @@ var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 
 app.MapGet("/bills/{meterNumber}", async (string meterNumber, decimal? amount, int? delay) =>
-{    
+{
     if (delay is > 0)
     {
         await Task.Delay(TimeSpan.FromSeconds(delay.Value));
