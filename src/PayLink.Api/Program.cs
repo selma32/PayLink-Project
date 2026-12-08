@@ -1,3 +1,5 @@
+using PayLink.Api.Fees;
+using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 using PayLink.Api.Data;
 
@@ -5,6 +7,18 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+
+builder.Services.Configure<FeeSettings>(
+    builder.Configuration.GetSection("Fees"));
+
+builder.Services.AddScoped<FeeCalculator>(serviceProvider =>
+{
+    var settings = serviceProvider
+        .GetRequiredService<IOptionsMonitor<FeeSettings>>()
+        .CurrentValue;
+
+    return new FeeCalculator(settings);
+});
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
