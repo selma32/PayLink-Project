@@ -127,5 +127,26 @@ public class FeeCalculatorTests
         Assert.Equal(5m, calculator.CalculateFee("Internet", 301m));
         Assert.Equal(1.25m, calculator.CalculateAgentCommission(2.50m));
     }
+    [Theory]
+    [InlineData("2.344", "2.34")]
+    [InlineData("2.345", "2.35")]
+    [InlineData("2.346", "2.35")]
+    [InlineData("1.999", "2.00")]
+    public void CalculateFee_RoundsHalfUpToTwoDecimalPlaces(
+        string amount,
+        string expected)
+    {
+        var settings = new FeeSettings
+        {
+            MobileTopUpPercentage = 1m,
+            MobileTopUpMinimumFee = 0m
+        };
+
+        var calculator = new FeeCalculator(settings);
+
+        var fee = calculator.CalculateFee("MobileTopUp", decimal.Parse(amount));
+
+        Assert.Equal(decimal.Parse(expected), fee);
+    }
 
 }
