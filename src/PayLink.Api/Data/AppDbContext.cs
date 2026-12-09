@@ -11,6 +11,7 @@ public class AppDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+    public DbSet<Topup> Topups => Set<Topup>();
     public DbSet<Biller> Billers => Set<Biller>();
     public DbSet<BillerService> BillerServices => Set<BillerService>();
     public DbSet<ServiceInputField> ServiceInputFields => Set<ServiceInputField>();
@@ -82,7 +83,34 @@ public class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<LedgerEntry>().WithMany().HasForeignKey(l => l.ReversesEntryId)
                 .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Topup>().WithMany().HasForeignKey(l => l.TopupId)
+                .OnDelete(DeleteBehavior.Restrict);
+                
         });
+
+        // ----- topups -----
+        b.Entity<Topup>(e =>
+        {
+            e.Property(x => x.Amount).HasPrecision(12, 2);
+            e.Property(x => x.SourceType).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.RequestHash).HasMaxLength(100);
+            e.Property(x => x.DeclineReason).HasMaxLength(200);
+            e.HasIndex(x => new { x.WalletId, x.IdempotencyKey }).IsUnique();   // no duplicate top-up
+            e.HasOne<Wallet>().WithMany().HasForeignKey(x => x.WalletId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.AgentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Topups_Amount", "\"Amount\" > 0");
+                t.HasCheckConstraint("CK_Topups_Agent",
+                    "(\"SourceType\" = 'AgentCash' AND \"AgentId\" IS NOT NULL) OR " +
+                    "(\"SourceType\" = 'SimulatedCard' AND \"AgentId\" IS NULL)");
+            });
+        });
+
 
         // ----- billers -----
         b.Entity<Biller>(e =>

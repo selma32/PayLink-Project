@@ -77,11 +77,71 @@ namespace PayLink.Api.Migrations
 
                     b.HasIndex("ReversesEntryId");
 
+                    b.HasIndex("TopupId");
+
                     b.HasIndex("TransactionId");
 
                     b.HasIndex("WalletId");
 
                     b.ToTable("LedgerEntries");
+                });
+
+            modelBuilder.Entity("PayLink.Api.Accounts.Topup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AgentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeclineReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("WalletId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AgentId");
+
+                    b.HasIndex("WalletId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.ToTable("Topups", t =>
+                        {
+                            t.HasCheckConstraint("CK_Topups_Agent", "(\"SourceType\" = 'AgentCash' AND \"AgentId\" IS NOT NULL) OR (\"SourceType\" = 'SimulatedCard' AND \"AgentId\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_Topups_Amount", "\"Amount\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("PayLink.Api.Accounts.User", b =>
@@ -308,6 +368,25 @@ namespace PayLink.Api.Migrations
                     b.HasOne("PayLink.Api.Accounts.LedgerEntry", null)
                         .WithMany()
                         .HasForeignKey("ReversesEntryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PayLink.Api.Accounts.Topup", null)
+                        .WithMany()
+                        .HasForeignKey("TopupId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PayLink.Api.Accounts.Wallet", null)
+                        .WithMany()
+                        .HasForeignKey("WalletId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PayLink.Api.Accounts.Topup", b =>
+                {
+                    b.HasOne("PayLink.Api.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("AgentId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("PayLink.Api.Accounts.Wallet", null)
