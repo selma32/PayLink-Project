@@ -1,4 +1,4 @@
-using PayLink.Payments;
+using PayLink.Api.Payments;
 
 namespace PayLink.Tests.Payments;
 

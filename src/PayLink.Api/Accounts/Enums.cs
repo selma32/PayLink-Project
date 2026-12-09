@@ -8,3 +8,5 @@ public enum WalletType { Customer, Agent, FeeIncome, BillerPayable, ExternalFund
 
 public enum LedgerEntryType { TopUp, Hold, Charge, Release, Refund, Fee, Commission, Reversal }
 public enum BalanceBucket { Available, Held }
+public enum TopupSourceType { SimulatedCard, AgentCash }
+public enum TopupStatus { Success, Declined }

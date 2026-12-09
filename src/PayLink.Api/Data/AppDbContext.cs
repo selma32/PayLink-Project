@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PayLink.Api.Accounts;
 using PayLink.Api.Billers;
 using PayLink.Api.Fees;
+using PayLink.Api.Payments;
 
 namespace PayLink.Api.Data;
 
@@ -12,12 +13,17 @@ public class AppDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+    public DbSet<Topup> Topups => Set<Topup>();
     public DbSet<Biller> Billers => Set<Biller>();
     public DbSet<BillerService> BillerServices => Set<BillerService>();
     public DbSet<ServiceInputField> ServiceInputFields => Set<ServiceInputField>();
     public DbSet<FeeRule> FeeRules => Set<FeeRule>();
     public DbSet<FeeTier> FeeTiers => Set<FeeTier>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PaymentInput> PaymentInputs => Set<PaymentInput>();
+    public DbSet<PaymentStatusHistory> PaymentStatusHistories => Set<PaymentStatusHistory>();
+    public DbSet<Commission> Commissions => Set<Commission>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -86,7 +92,36 @@ public class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<LedgerEntry>().WithMany().HasForeignKey(l => l.ReversesEntryId)
                 .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Topup>().WithMany().HasForeignKey(l => l.TopupId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Payment>().WithMany().HasForeignKey(l => l.PaymentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
         });
+
+        // ----- topups -----
+        b.Entity<Topup>(e =>
+        {
+            e.Property(x => x.Amount).HasPrecision(12, 2);
+            e.Property(x => x.SourceType).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.RequestHash).HasMaxLength(100);
+            e.Property(x => x.DeclineReason).HasMaxLength(200);
+            e.HasIndex(x => new { x.WalletId, x.IdempotencyKey }).IsUnique();   // no duplicate top-up
+            e.HasOne<Wallet>().WithMany().HasForeignKey(x => x.WalletId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.AgentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Topups_Amount", "\"Amount\" > 0");
+                t.HasCheckConstraint("CK_Topups_Agent",
+                    "(\"SourceType\" = 'AgentCash' AND \"AgentId\" IS NOT NULL) OR " +
+                    "(\"SourceType\" = 'SimulatedCard' AND \"AgentId\" IS NULL)");
+            });
+        });
+
 
         // ----- billers -----
         b.Entity<Biller>(e =>
@@ -162,6 +197,65 @@ public class AppDbContext : DbContext
             e.Property(x => x.ValueType).HasConversion<string>().HasMaxLength(20);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UpdatedBy)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ----- payments -----
+        b.Entity<Payment>(e =>
+        {
+            e.HasIndex(x => x.Reference).IsUnique();
+            e.HasIndex(x => new { x.CustomerId, x.IdempotencyKey }).IsUnique();   // hard case 1: no duplicate payment
+            e.HasIndex(x => new { x.CustomerId, x.CreatedAt });                   // velocity rule and daily limit
+            e.HasIndex(x => new { x.Status, x.NextRequeryAt });                   // the re-query job
+            e.Property(x => x.Reference).HasMaxLength(50);
+            e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+            e.Property(x => x.RequestHash).HasMaxLength(64);                      // SHA-256 as hex = 64 characters
+            e.Property(x => x.FailureReason).HasMaxLength(300);
+            e.Property(x => x.BillerPaymentRef).HasMaxLength(100);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);   // saved as "FundsHeld"
+            e.Property(x => x.BillAmount).HasPrecision(12, 2);
+            e.Property(x => x.FeeAmount).HasPrecision(12, 2);
+            e.Property(x => x.TotalAmount).HasPrecision(12, 2);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.AgentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<BillerService>().WithMany().HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Payments_Total", "\"TotalAmount\" = \"BillAmount\" + \"FeeAmount\"");
+                t.HasCheckConstraint("CK_Payments_Requery", "\"RequeryCount\" BETWEEN 0 AND 3");
+            });
+        });
+
+        // ----- payment_inputs -----
+        b.Entity<PaymentInput>(e =>
+        {
+            e.HasKey(x => new { x.PaymentId, x.FieldName });                      // composite key
+            e.Property(x => x.FieldName).HasMaxLength(50);
+            e.Property(x => x.Value).HasMaxLength(200);
+            e.Property(x => x.FieldType).HasConversion<string>().HasMaxLength(20);
+            e.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ----- payment_status_history -----
+        b.Entity<PaymentStatusHistory>(e =>
+        {
+            e.HasIndex(x => x.PaymentId);
+            e.Property(x => x.FromStatus).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.ToStatus).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Event).HasMaxLength(50);
+            e.Property(x => x.Detail).HasMaxLength(300);
+            e.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ----- commissions -----
+        b.Entity<Commission>(e =>
+        {
+            e.HasIndex(x => x.PaymentId).IsUnique();                              // one commission per payment
+            e.Property(x => x.Rate).HasPrecision(6, 4);
+            e.Property(x => x.Amount).HasPrecision(12, 2);
+            e.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.AgentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LedgerEntry>().WithMany().HasForeignKey(x => x.LedgerEntryId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("CK_Commissions_Amount", "\"Amount\" >= 0"));
         });
 
     }
