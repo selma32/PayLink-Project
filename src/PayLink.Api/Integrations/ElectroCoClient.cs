@@ -1,4 +1,4 @@
-namespace PayLink.Integrations;
+namespace PayLink.Api.Integrations;
 
 public class ElectroCoClient
 {

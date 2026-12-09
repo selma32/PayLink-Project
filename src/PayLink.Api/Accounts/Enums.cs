@@ -10,3 +10,4 @@ public enum LedgerEntryType { TopUp, Hold, Charge, Release, Refund, Fee, Commiss
 public enum BalanceBucket { Available, Held }
 public enum TopupSourceType { SimulatedCard, AgentCash }
 public enum TopupStatus { Success, Declined }
+public enum ReviewStatus { Pending, Approved, Rejected }
