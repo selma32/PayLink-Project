@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PayLink.Api.Accounts;
 using PayLink.Api.Billers;
+using PayLink.Api.Fees;
 
 namespace PayLink.Api.Data;
 
@@ -15,6 +16,9 @@ public class AppDbContext : DbContext
     public DbSet<Biller> Billers => Set<Biller>();
     public DbSet<BillerService> BillerServices => Set<BillerService>();
     public DbSet<ServiceInputField> ServiceInputFields => Set<ServiceInputField>();
+    public DbSet<FeeRule> FeeRules => Set<FeeRule>();
+    public DbSet<FeeTier> FeeTiers => Set<FeeTier>();
+    public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -141,6 +145,50 @@ public class AppDbContext : DbContext
             e.Property(x => x.FieldType).HasConversion<string>().HasMaxLength(20);
             e.HasIndex(x => new { x.ServiceId, x.Name }).IsUnique();   // a service cannot list the same field twice
             e.HasOne<BillerService>().WithMany().HasForeignKey(x => x.ServiceId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ----- fee_rules -----
+        b.Entity<FeeRule>(e =>
+        {
+            e.HasIndex(x => x.BillerId).IsUnique();               // one rule set per biller
+            e.Property(x => x.FeeType).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.FixedAmount).HasPrecision(12, 2);
+            e.Property(x => x.MinFee).HasPrecision(12, 2);
+            e.Property(x => x.Percentage).HasPrecision(6, 4);     // 0.0150
+            e.Property(x => x.CommissionRate).HasPrecision(6, 4); // 0.4000
+            e.HasOne<Biller>().WithMany().HasForeignKey(x => x.BillerId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UpdatedBy)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_FeeRules_Promo",
+                    "(\"PromoStartDate\" IS NULL AND \"PromoEndDate\" IS NULL) OR " +
+                    "(\"PromoStartDate\" IS NOT NULL AND \"PromoEndDate\" IS NOT NULL AND \"PromoStartDate\" <= \"PromoEndDate\")");
+                t.HasCheckConstraint("CK_FeeRules_Commission",
+                    "\"CommissionRate\" >= 0 AND \"CommissionRate\" <= 1");
+            });
+        });
+
+        // ----- fee_tiers -----
+        b.Entity<FeeTier>(e =>
+        {
+            e.HasIndex(x => x.FeeRuleId);
+            e.Property(x => x.UpToAmount).HasPrecision(12, 2);
+            e.Property(x => x.FeeAmount).HasPrecision(12, 2);
+            e.HasOne<FeeRule>().WithMany().HasForeignKey(x => x.FeeRuleId)
+                .OnDelete(DeleteBehavior.Cascade);                // deleting a rule removes its tiers
+        });
+
+        // ----- system_settings -----
+        b.Entity<SystemSetting>(e =>
+        {
+            e.HasKey(x => x.SettingKey);                          // the key is the primary key
+            e.Property(x => x.SettingKey).HasMaxLength(60);
+            e.Property(x => x.SettingValue).HasMaxLength(200);
+            e.Property(x => x.ValueType).HasConversion<string>().HasMaxLength(20);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UpdatedBy)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

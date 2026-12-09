@@ -358,6 +358,119 @@ namespace PayLink.Api.Migrations
                     b.ToTable("ServiceInputFields");
                 });
 
+            modelBuilder.Entity("PayLink.Api.Data.SystemSetting", b =>
+                {
+                    b.Property<string>("SettingKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SettingValue")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ValueType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("SettingKey");
+
+                    b.HasIndex("UpdatedBy");
+
+                    b.ToTable("SystemSettings");
+                });
+
+            modelBuilder.Entity("PayLink.Api.Fees.FeeRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BillerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("CommissionRate")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("numeric(6,4)");
+
+                    b.Property<string>("FeeType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal?>("FixedAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal?>("MinFee")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal?>("Percentage")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("numeric(6,4)");
+
+                    b.Property<DateOnly?>("PromoEndDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("PromoStartDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BillerId")
+                        .IsUnique();
+
+                    b.HasIndex("UpdatedBy");
+
+                    b.ToTable("FeeRules", t =>
+                        {
+                            t.HasCheckConstraint("CK_FeeRules_Commission", "\"CommissionRate\" >= 0 AND \"CommissionRate\" <= 1");
+
+                            t.HasCheckConstraint("CK_FeeRules_Promo", "(\"PromoStartDate\" IS NULL AND \"PromoEndDate\" IS NULL) OR (\"PromoStartDate\" IS NOT NULL AND \"PromoEndDate\" IS NOT NULL AND \"PromoStartDate\" <= \"PromoEndDate\")");
+                        });
+                });
+
+            modelBuilder.Entity("PayLink.Api.Fees.FeeTier", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("FeeAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid>("FeeRuleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("UpToAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FeeRuleId");
+
+                    b.ToTable("FeeTiers");
+                });
+
             modelBuilder.Entity("PayLink.Api.Accounts.LedgerEntry", b =>
                 {
                     b.HasOne("PayLink.Api.Accounts.User", null)
@@ -424,6 +537,37 @@ namespace PayLink.Api.Migrations
                         .WithMany()
                         .HasForeignKey("ServiceId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PayLink.Api.Data.SystemSetting", b =>
+                {
+                    b.HasOne("PayLink.Api.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("PayLink.Api.Fees.FeeRule", b =>
+                {
+                    b.HasOne("PayLink.Api.Billers.Biller", null)
+                        .WithMany()
+                        .HasForeignKey("BillerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PayLink.Api.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("PayLink.Api.Fees.FeeTier", b =>
+                {
+                    b.HasOne("PayLink.Api.Fees.FeeRule", null)
+                        .WithMany()
+                        .HasForeignKey("FeeRuleId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618
