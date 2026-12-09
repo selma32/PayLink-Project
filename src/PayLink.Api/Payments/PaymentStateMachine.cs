@@ -1,6 +1,6 @@
-using static PayLink.Payments.PaymentState;
+using static PayLink.Api.Payments.PaymentState;
 
-namespace PayLink.Payments;
+namespace PayLink.Api.Payments;
 
 public static class PaymentStateMachine
 {

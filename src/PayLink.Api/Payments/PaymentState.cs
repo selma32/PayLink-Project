@@ -1,4 +1,4 @@
-namespace PayLink.Payments;
+namespace PayLink.Api.Payments;
 
 public enum PaymentState
 {

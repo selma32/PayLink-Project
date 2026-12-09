@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace PayLink.Payments;
+namespace PayLink.Api.Payments;
 
 public record PaymentRequest(
     Guid CustomerId,

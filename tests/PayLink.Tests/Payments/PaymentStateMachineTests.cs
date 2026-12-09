@@ -1,6 +1,6 @@
-using PayLink.Payments;
+using PayLink.Api.Payments;
 using Xunit;
-using static PayLink.Payments.PaymentState;
+using static PayLink.Api.Payments.PaymentState;
 
 namespace PayLink.Tests.Payments;
 
