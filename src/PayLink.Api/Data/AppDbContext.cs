@@ -3,6 +3,8 @@ using PayLink.Api.Accounts;
 using PayLink.Api.Billers;
 using PayLink.Api.Fees;
 using PayLink.Api.Payments;
+using PayLink.Api.Integrations;
+using PayLink.Api.Notifications;
 
 namespace PayLink.Api.Data;
 
@@ -24,6 +26,10 @@ public class AppDbContext : DbContext
     public DbSet<PaymentInput> PaymentInputs => Set<PaymentInput>();
     public DbSet<PaymentStatusHistory> PaymentStatusHistories => Set<PaymentStatusHistory>();
     public DbSet<Commission> Commissions => Set<Commission>();
+    public DbSet<RefundRequest> RefundRequests => Set<RefundRequest>();
+    public DbSet<VerificationRequest> VerificationRequests => Set<VerificationRequest>();
+    public DbSet<BillerInteraction> BillerInteractions => Set<BillerInteraction>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -95,6 +101,8 @@ public class AppDbContext : DbContext
             e.HasOne<Topup>().WithMany().HasForeignKey(l => l.TopupId)
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Payment>().WithMany().HasForeignKey(l => l.PaymentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<RefundRequest>().WithMany().HasForeignKey(l => l.RefundRequestId)
                 .OnDelete(DeleteBehavior.Restrict);
 
         });
@@ -256,6 +264,64 @@ public class AppDbContext : DbContext
             e.HasOne<User>().WithMany().HasForeignKey(x => x.AgentId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<LedgerEntry>().WithMany().HasForeignKey(x => x.LedgerEntryId).OnDelete(DeleteBehavior.Restrict);
             e.ToTable(t => t.HasCheckConstraint("CK_Commissions_Amount", "\"Amount\" >= 0"));
+        });
+
+        // ----- refund_requests -----
+        b.Entity<RefundRequest>(e =>
+        {
+            // only one open or approved refund per payment (US-27, scenario 6)
+            e.HasIndex(x => x.PaymentId).IsUnique()
+                .HasFilter("\"Status\" IN ('Pending','Approved')");
+            e.HasIndex(x => x.CustomerId);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.CustomerReason).HasMaxLength(300);
+            e.Property(x => x.ReviewReason).HasMaxLength(300);
+            e.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.ReviewedBy).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("CK_RefundRequests_Review",
+                "(\"Status\" = 'Pending' AND \"ReviewedBy\" IS NULL AND \"ReviewedAt\" IS NULL) OR " +
+                "(\"Status\" <> 'Pending' AND \"ReviewedBy\" IS NOT NULL AND \"ReviewedAt\" IS NOT NULL)"));
+        });
+
+        // ----- verification_requests -----
+        b.Entity<VerificationRequest>(e =>
+        {
+            e.HasIndex(x => x.UserId);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Reason).HasMaxLength(300);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.ReviewedBy).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("CK_VerificationRequests_Review",
+                "(\"Status\" = 'Pending' AND \"ReviewedBy\" IS NULL AND \"ReviewedAt\" IS NULL) OR " +
+                "(\"Status\" <> 'Pending' AND \"ReviewedBy\" IS NOT NULL AND \"ReviewedAt\" IS NOT NULL)"));
+        });
+
+        // ----- biller_interactions -----
+        b.Entity<BillerInteraction>(e =>
+        {
+            e.HasIndex(x => new { x.BillerId, x.CreatedAt });
+            e.HasIndex(x => x.PaymentReference);
+            e.HasIndex(x => x.PaymentId);
+            e.Property(x => x.PaymentReference).HasMaxLength(50);
+            e.Property(x => x.InteractionType).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Outcome).HasConversion<string>().HasMaxLength(20);
+            e.HasOne<Biller>().WithMany().HasForeignKey(x => x.BillerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ----- notifications -----
+        b.Entity<Notification>(e =>
+        {
+            e.HasIndex(x => x.UserId);
+            e.HasIndex(x => new { x.Status, x.CreatedAt });       // the retry job looks for Pending ones
+            e.Property(x => x.TemplateCode).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Channel).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.LastError).HasMaxLength(300);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("CK_Notifications_Attempts", "\"AttemptCount\" BETWEEN 0 AND 4"));
         });
 
     }

@@ -1,5 +1,5 @@
 using System.Net;
-using PayLink.Integrations;
+using PayLink.Api.Integrations;
 using Xunit;
 
 namespace PayLink.Tests.Integrations;
