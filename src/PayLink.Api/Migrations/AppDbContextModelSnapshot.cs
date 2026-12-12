@@ -451,6 +451,66 @@ namespace PayLink.Api.Migrations
                     b.ToTable("ServiceInputFields");
                 });
 
+            modelBuilder.Entity("PayLink.Api.Data.AuditLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EntityId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("NewValue")
+                        .HasColumnType("text");
+
+                    b.Property<string>("OldValue")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PaymentReference")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("PaymentReference");
+
+                    b.HasIndex("EntityType", "EntityId");
+
+                    b.ToTable("AuditLogs", t =>
+                        {
+                            t.HasCheckConstraint("CK_AuditLogs_Reason", "length(trim(\"Reason\")) > 0");
+                        });
+                });
+
             modelBuilder.Entity("PayLink.Api.Data.SystemSetting", b =>
                 {
                     b.Property<string>("SettingKey")
@@ -868,6 +928,133 @@ namespace PayLink.Api.Migrations
                     b.ToTable("PaymentStatusHistories");
                 });
 
+            modelBuilder.Entity("PayLink.Api.Reconciliation.ReconciliationDifference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DifferenceType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<Guid?>("PaymentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReviewStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SettlementEntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SettlementFileId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaymentId");
+
+                    b.HasIndex("ReviewedBy");
+
+                    b.HasIndex("SettlementEntryId");
+
+                    b.HasIndex("SettlementFileId", "PaymentId")
+                        .IsUnique()
+                        .HasFilter("\"PaymentId\" IS NOT NULL");
+
+                    b.HasIndex("SettlementFileId", "SettlementEntryId")
+                        .IsUnique()
+                        .HasFilter("\"SettlementEntryId\" IS NOT NULL");
+
+                    b.ToTable("ReconciliationDifferences", t =>
+                        {
+                            t.HasCheckConstraint("CK_ReconciliationDifferences_Reference", "\"PaymentId\" IS NOT NULL OR \"SettlementEntryId\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ReconciliationDifferences_Review", "(\"ReviewStatus\" = 'Open' AND \"ReviewedBy\" IS NULL) OR (\"ReviewStatus\" = 'Reviewed' AND \"ReviewedBy\" IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("PayLink.Api.Reconciliation.SettlementEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTime>("PaidAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PaymentReference")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("SettlementFileId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaymentReference");
+
+                    b.HasIndex("SettlementFileId", "PaymentReference")
+                        .IsUnique();
+
+                    b.ToTable("SettlementEntries");
+                });
+
+            modelBuilder.Entity("PayLink.Api.Reconciliation.SettlementFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BillerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DifferenceCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("MatchedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ReconciledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("SettlementDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BillerId", "SettlementDate")
+                        .IsUnique();
+
+                    b.ToTable("SettlementFiles", t =>
+                        {
+                            t.HasCheckConstraint("CK_SettlementFiles_Counts", "\"MatchedCount\" >= 0 AND \"DifferenceCount\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("PayLink.Api.Accounts.LedgerEntry", b =>
                 {
                     b.HasOne("PayLink.Api.Accounts.User", null)
@@ -979,6 +1166,14 @@ namespace PayLink.Api.Migrations
                         .HasForeignKey("ServiceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("PayLink.Api.Data.AuditLog", b =>
+                {
+                    b.HasOne("PayLink.Api.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("PayLink.Api.Data.SystemSetting", b =>
@@ -1095,6 +1290,48 @@ namespace PayLink.Api.Migrations
                     b.HasOne("PayLink.Api.Payments.Payment", null)
                         .WithMany()
                         .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PayLink.Api.Reconciliation.ReconciliationDifference", b =>
+                {
+                    b.HasOne("PayLink.Api.Payments.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PayLink.Api.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PayLink.Api.Reconciliation.SettlementEntry", null)
+                        .WithMany()
+                        .HasForeignKey("SettlementEntryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PayLink.Api.Reconciliation.SettlementFile", null)
+                        .WithMany()
+                        .HasForeignKey("SettlementFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PayLink.Api.Reconciliation.SettlementEntry", b =>
+                {
+                    b.HasOne("PayLink.Api.Reconciliation.SettlementFile", null)
+                        .WithMany()
+                        .HasForeignKey("SettlementFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PayLink.Api.Reconciliation.SettlementFile", b =>
+                {
+                    b.HasOne("PayLink.Api.Billers.Biller", null)
+                        .WithMany()
+                        .HasForeignKey("BillerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

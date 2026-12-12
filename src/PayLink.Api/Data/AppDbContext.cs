@@ -5,6 +5,7 @@ using PayLink.Api.Fees;
 using PayLink.Api.Payments;
 using PayLink.Api.Integrations;
 using PayLink.Api.Notifications;
+using PayLink.Api.Reconciliation;
 
 namespace PayLink.Api.Data;
 
@@ -30,6 +31,10 @@ public class AppDbContext : DbContext
     public DbSet<VerificationRequest> VerificationRequests => Set<VerificationRequest>();
     public DbSet<BillerInteraction> BillerInteractions => Set<BillerInteraction>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<SettlementFile> SettlementFiles => Set<SettlementFile>();
+    public DbSet<SettlementEntry> SettlementEntries => Set<SettlementEntry>();
+    public DbSet<ReconciliationDifference> ReconciliationDifferences => Set<ReconciliationDifference>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -322,6 +327,65 @@ public class AppDbContext : DbContext
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
             e.ToTable(t => t.HasCheckConstraint("CK_Notifications_Attempts", "\"AttemptCount\" BETWEEN 0 AND 4"));
+        });
+
+        // ----- settlement_files -----
+        b.Entity<SettlementFile>(e =>
+        {
+            e.HasIndex(x => new { x.BillerId, x.SettlementDate }).IsUnique();   // one file per biller per day
+            e.Property(x => x.FileName).HasMaxLength(200);
+            e.HasOne<Biller>().WithMany().HasForeignKey(x => x.BillerId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("CK_SettlementFiles_Counts",
+                "\"MatchedCount\" >= 0 AND \"DifferenceCount\" >= 0"));
+        });
+
+        // ----- settlement_entries -----
+        b.Entity<SettlementEntry>(e =>
+        {
+            e.HasIndex(x => new { x.SettlementFileId, x.PaymentReference }).IsUnique();
+            e.HasIndex(x => x.PaymentReference);                                // matching to payments.reference
+            e.Property(x => x.PaymentReference).HasMaxLength(50);
+            e.Property(x => x.Amount).HasPrecision(12, 2);
+            e.HasOne<SettlementFile>().WithMany().HasForeignKey(x => x.SettlementFileId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ----- reconciliation_differences -----
+        b.Entity<ReconciliationDifference>(e =>
+        {
+            e.HasIndex(x => new { x.SettlementFileId, x.PaymentId }).IsUnique()
+                .HasFilter("\"PaymentId\" IS NOT NULL");                        // a payment is flagged once per file
+            e.HasIndex(x => new { x.SettlementFileId, x.SettlementEntryId }).IsUnique()
+                .HasFilter("\"SettlementEntryId\" IS NOT NULL");                // an entry is flagged once per file
+            e.Property(x => x.DifferenceType).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.ReviewStatus).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Note).HasMaxLength(300);
+            e.HasOne<SettlementFile>().WithMany().HasForeignKey(x => x.SettlementFileId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SettlementEntry>().WithMany().HasForeignKey(x => x.SettlementEntryId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.ReviewedBy).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_ReconciliationDifferences_Reference",
+                    "\"PaymentId\" IS NOT NULL OR \"SettlementEntryId\" IS NOT NULL");
+                t.HasCheckConstraint("CK_ReconciliationDifferences_Review",
+                    "(\"ReviewStatus\" = 'Open' AND \"ReviewedBy\" IS NULL) OR (\"ReviewStatus\" = 'Reviewed' AND \"ReviewedBy\" IS NOT NULL)");
+            });
+        });
+
+        // ----- audit_logs -----
+        b.Entity<AuditLog>(e =>
+        {
+            e.HasIndex(x => new { x.EntityType, x.EntityId });
+            e.HasIndex(x => x.CreatedAt);
+            e.HasIndex(x => x.PaymentReference);
+            e.HasIndex(x => x.ActorId);
+            e.Property(x => x.Action).HasMaxLength(50);
+            e.Property(x => x.EntityType).HasMaxLength(50);
+            e.Property(x => x.EntityId).HasMaxLength(100);
+            e.Property(x => x.Reason).HasMaxLength(300);
+            e.Property(x => x.PaymentReference).HasMaxLength(50);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.ActorId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("CK_AuditLogs_Reason", "length(trim(\"Reason\")) > 0"));
         });
 
     }
