@@ -55,4 +55,20 @@ public class WalletBalanceCalculatorTests
         Assert.Equal(147.50m, balance.Available);
         Assert.Equal(352.50m, balance.Held);
     }
+    [Fact]
+    public void Entries_of_another_wallet_are_ignored()
+    {
+        var calculator = new WalletBalanceCalculator();
+        var otherWalletId = Guid.NewGuid();
+        var entries = new List<LedgerEntry>
+        {
+            Entry(WalletId, LedgerEntryType.TopUp, BalanceBucket.Available, 100m),
+            Entry(otherWalletId, LedgerEntryType.TopUp, BalanceBucket.Available, 999m)
+        };
+
+        var balance = calculator.Calculate(WalletId, entries);
+
+        Assert.Equal(100m, balance.Available);
+        Assert.Equal(0m, balance.Held);
+    }
 }
