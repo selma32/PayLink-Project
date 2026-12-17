@@ -40,4 +40,39 @@ public class ReconciliationServiceTests
         Assert.Equal(entryId, difference.SettlementEntryId);
         Assert.Equal(fileId, difference.SettlementFileId);
     }
+
+    [Fact]
+    public void Compare_WhenCompletedPaymentHasNoMatchingEntry_ReturnsCompletedNotInFile()
+    {
+        // Arrange
+        var fileId = Guid.NewGuid();
+
+        var payment = new Payment
+        {
+            Reference = "P-123",
+            CustomerId = Guid.NewGuid(),
+            ServiceId = Guid.NewGuid(),
+            BillAmount = 100m,
+            IdempotencyKey = "key-123",
+            RequestHash = "hash-123",
+            Status = PaymentState.Completed
+        };
+
+        var payments = new List<Payment> { payment };
+        var entries = new List<SettlementEntry>();
+
+        var service = new ReconciliationService();
+
+        // Act
+        var differences = service.Compare(fileId, payments, entries);
+
+        // Assert
+        var difference = Assert.Single(differences);
+
+        Assert.Equal(DifferenceType.CompletedNotInFile, difference.DifferenceType);
+        Assert.Equal(payment.Id, difference.PaymentId);
+        Assert.Null(difference.SettlementEntryId);
+        Assert.Equal(fileId, difference.SettlementFileId);
+    }
+
 }
