@@ -11,7 +11,13 @@ public abstract class FraudHandler
     }
 
     public FraudResult Handle(FraudContext context)
-        => throw new NotImplementedException();
+    {
+        var result = Check(context);
+        if (!result.Passed)
+            return result;
+
+        return _next?.Handle(context) ?? FraudResult.Pass();
+    }
 
     protected abstract FraudResult Check(FraudContext context);
 }
