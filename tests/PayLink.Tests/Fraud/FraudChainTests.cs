@@ -2,6 +2,7 @@ using PayLink.Api.Fraud;
 using Xunit;
 
 namespace PayLink.Tests.Fraud;
+
 public class FraudChainTests
 {
     private sealed class StubRule(FraudResult result) : FraudHandler
