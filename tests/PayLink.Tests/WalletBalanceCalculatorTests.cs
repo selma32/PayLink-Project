@@ -5,6 +5,15 @@ namespace PayLink.Tests;
 public class WalletBalanceCalculatorTests
 {
     private static readonly Guid WalletId = Guid.NewGuid();
+    private static LedgerEntry Entry(Guid walletId, LedgerEntryType type, BalanceBucket bucket, decimal amount)
+    => new()
+    {
+        WalletId = walletId,
+        EntryType = type,
+        Bucket = bucket,
+        Amount = amount,
+        TransactionId = Guid.NewGuid()
+    };
 
     [Fact]
     public void A_wallet_with_no_entries_has_a_zero_balance()
@@ -14,6 +23,20 @@ public class WalletBalanceCalculatorTests
         var balance = calculator.Calculate(WalletId, new List<LedgerEntry>());
 
         Assert.Equal(0m, balance.Available);
+        Assert.Equal(0m, balance.Held);
+    }
+    [Fact]
+    public void A_top_up_of_500_gives_an_available_balance_of_500()
+    {
+        var calculator = new WalletBalanceCalculator();
+        var entries = new List<LedgerEntry>
+        {
+            Entry(WalletId, LedgerEntryType.TopUp, BalanceBucket.Available, 500m)
+        };
+
+        var balance = calculator.Calculate(WalletId, entries);
+
+        Assert.Equal(500m, balance.Available);
         Assert.Equal(0m, balance.Held);
     }
 }
