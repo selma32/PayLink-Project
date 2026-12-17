@@ -39,7 +39,7 @@ public class BillerCatalogQueryService(AppDbContext db)
 
         var billerActive = service is not null &&
             await db.Billers.AnyAsync(b => b.Id == service.BillerId && b.IsActive);
-            
+
         if (service is null || !billerActive)
             throw new CatalogNotFoundException("Service not found.");
 
