@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 using PayLink.Api.Data;
 using PayLink.Api.Billers;
+using PayLink.Api.Accounts;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddValidation();
@@ -11,6 +12,8 @@ builder.Services.AddScoped<BillerCatalogQueryService>();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddScoped<AuditWriter>();
+builder.Services.AddScoped<IWalletService, WalletService>();
 
 builder.Services.Configure<FeeSettings>(
     builder.Configuration.GetSection("Fees"));

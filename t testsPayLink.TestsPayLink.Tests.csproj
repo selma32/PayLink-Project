@@ -1,0 +1,99 @@
+[33me127fdc[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mfeature/idempotency-check[m[33m)[m refactor: extract ReturnExisting (clean)
+[33mb2bbb97[m feat: refuse a repeated idempotency key with different data (green)
+[33m8ac05a5[m test: failing tests for same key with different data (red)
+[33m8d4290c[m refactor: extract CreateNew and NewReference (clean)
+[33ma37ea8b[m feat: return the original payment for a repeated idempotency key (green)
+[33me7a0b16[m test: failing test for repeated idempotency key (red)
+[33m62d2c14[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmain[m[33m)[m Merge pull request #36 from selma32/feature/accounts-tables
+[33m06b0c9a[m[33m ([m[1;31morigin/feature/payment-state-machine[m[33m, [m[1;32mfeature/payment-state-machine[m[33m)[m refactor: group transition table by source state (clean)
+[33m1aa929d[m Merge pull request #35 from selma32/selma32-patch-1
+[33m4127df3[m[33m ([m[1;31morigin/feature/accounts-tables[m[33m)[m Merge remote-tracking branch 'origin/main' into feature/accounts-tables
+[33ma84b1d3[m feat: users, wallets and ledger_entries tables with first migrations
+[33mf1094ca[m docs: ER diagram and requirements fixes
+[33m34684de[m[33m ([m[1;31morigin/selma32-patch-1[m[33m)[m Fix verdict explanations in prompt-log.md
+[33mcb199ee[m feat: payment state machine allows only section 2.5 transitions (green)
+[33mcafbb5c[m Merge pull request #33 from selma32/feature/mock-electroco
+[33m0340f4d[m test: failing tests for payment transitions (red)
+[33m0a7e9f7[m[33m ([m[1;31morigin/feature/mock-electroco[m[33m)[m Add mock ElectroCo with bill endpoint and delay option
+[33m7afaa95[m Merge branch 'main' of https://github.com/selma32/PayLink-Project
+[33mcc4db14[m Merge pull request #22 from selma32/sohilaelmecery-patch-2
+[33mff25ca0[m Merge branch 'main' into sohilaelmecery-patch-2
+[33m349213e[m Merge pull request #26 from selma32/feature/database-foundation
+[33m839e6dd[m[33m ([m[1;31morigin/feature/database-foundation[m[33m)[m chore: add EF Core, PostgreSQL provider and empty AppDbContext
+[33m991e2b9[m Merge pull request #25 from selma32/chore/rename-wallet-to-accounts
+[33m88cb769[m[33m ([m[1;31morigin/chore/rename-wallet-to-accounts[m[33m)[m chore: rename Wallet folder to Accounts
+[33m62f6305[m Merge pull request #24 from selma32/feature/module-folders
+[33m9464b64[m[33m ([m[1;31morigin/feature/module-folders[m[33m)[m chore: add module folders
+[33m6388f39[m Merge branch 'main' of https://github.com/selma32/PayLink-Project
+[33mf246dbe[m Merge pull request #23 from selma32/sohilaelmecery-patch-1
+[33me9a7c8d[m[33m ([m[1;31morigin/sohilaelmecery-patch-1[m[33m)[m Delete scenarios for TopUpNet and live biller timeout
+[33m15a7648[m Update requirements by removing outdated scenarios
+[33m6ffc00a[m Merge pull request #21 from selma32/sohilaelmecery-patch-1
+[33mc44f004[m Remove AquaCo payment rejection scenario and renumber
+[33m89e760e[m Merge branch 'main' of https://github.com/selma32/PayLink-Project
+[33m2630ad3[m[33m ([m[1;33mtag: [m[1;33mphase-1[m[33m, [m[1;32mSalmaFathy[m[33m)[m Merge pull request #19 from selma32/devops-setup
+[33m114cf1a[m[33m ([m[1;31morigin/devops-setup[m[33m)[m Merge remote-tracking branch 'origin/main' into devops-setup # Please enter a commit message to explain why this merge is necessary, # especially if it merges an updated upstream into a topic branch. # # Lines starting with '#' will be ignored, and an empty message aborts # the commit.
+[33m700f843[m Merge pull request #18 from selma32/main
+[33m6a56848[m Add .NET app, Dockerfile, compose and CI pipeline
+[33m03698f7[m Merge branch 'salmakandil' of https://github.com/selma32/PayLink-Project
+[33ma16898a[m Delete docs/requirements directory
+[33m5ba9d4f[m fixed structure
+[33m271ec1d[m Merge branch 'salmakandil' of https://github.com/selma32/PayLink-Project into salmakandil
+[33m20e880c[m main -> branch
+[33m47d6e18[m Merge branch 'salmakandil' of https://github.com/selma32/PayLink-Project
+[33mf197453[m Merge branch 'main' of https://github.com/selma32/PayLink-Project
+[33mbf20cb6[m prompt fixes
+[33mf93f1a9[m Sequence diagram enhancements for erd compatibility
+[33mabafeb6[m final changes for er diagram compatibility
+[33mbcb1efd[m Merge pull request #16 from selma32/SalmaFathy
+[33mc4a6eb9[m[33m ([m[1;31morigin/SalmaFathy[m[33m)[m add UseCase and DomainClass diagrams
+[33m03cb749[m Merge pull request #15 from selma32/main
+[33m47327d9[m Merge pull request #14 from selma32/selma32-patch-1
+[33m3f8acbd[m Change section headers from ### to ## in prompt-log.md
+[33m80aec5e[m Refactor prompt-log format for consistency
+[33m2acba10[m Fix formatting and details in prompt-log.md
+[33mfe6dccc[m Merge branch 'main' of https://github.com/selma32/PayLink-Project
+[33m3408464[m Merge pull request #13 completed requirements
+[33mb42c39e[m Add files via upload
+[33m1a20186[m Merge pull request #12 from selma32/sohilaelmecery-patch-5
+[33m5ebdab0[m refund sequence diagram
+[33m28a9f25[m Merge pull request #11 from selma32/sohilaelmecery-patch-4
+[33m2826ee9[m Merge pull request #10 from selma32/sohilaelmecery-patch-2
+[33m8ac1870[m Delete design directory
+[33me97bc19[m uploaded payment cycle state diagram
+[33mff48a2e[m Merge pull request #9 from selma32/sohilaelmecery-patch-1
+[33m197e9d2[m uploaded state diagram
+[33mc9524ae[m complate requirement
+[33md79408a[m Merge pull request #6 from selma32/shroukk
+[33me192e1c[m[33m ([m[1;31morigin/shroukk[m[33m)[m Merge branch 'main' into shroukk
+[33mcf534c7[m Merge pull request #8 from selma32/sohila
+[33m32df713[m[33m ([m[1;31morigin/sohila[m[33m)[m Merge branch 'main' into sohila
+[33m4108593[m Merge pull request #7 from selma32/SalmaFathy
+[33m1d5b9c0[m Add project documentation
+[33m1d25dd2[m add user stories 8-14 and update  prompt log
+[33m7aa09e3[m add user stories from 22 to 28
+[33m55a37bc[m added user stories 1 to 7
+[33m00f4eb0[m Merge branch 'main' of https://github.com/selma32/PayLink-Project
+[33m5f4ddef[m added user stories 1 to 7
+[33maacef12[m added user stories 1 to 7
+[33m7cab3ed[m added user stories 1 to 7
+[33m1587889[m added user stories 1 to 7
+[33m0759eb2[m added half the user stories
+[33m0307eec[m Revise requirements document structure and add sections
+[33m0980a03[m added half the user stories
+[33mf66c67a[m added more user stories
+[33ma524c3a[m Format requirements document with Markdown syntax
+[33m4bf91d5[m Format and update requirements documentation
+[33m24a2eb0[m Merge pull request #4 from selma32/salmakandil
+[33m739b3cc[m Format requirements document with Markdown syntax
+[33mc99d2fa[m Format requirements document with Markdown syntax
+[33m1344269[m Format requirements document with Markdown syntax
+[33m2230c21[m added US-1
+[33m4422291[m Merge pull request #2 from selma32/main
+[33me7227ae[m Merge pull request #1 from selma32/salmakandil
+[33mc4ab9a3[m prompt-log structure
+[33md7cf9f6[m testing branch
+[33m3f81868[m Add initial requirements document structure
+[33m34b3fd2[m Delete user-stories.md
+[33mfafb624[m Add files via upload
+[33m6b98fe1[m Initial commit
