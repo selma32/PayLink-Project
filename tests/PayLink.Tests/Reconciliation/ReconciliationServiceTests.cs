@@ -122,5 +122,50 @@ public class ReconciliationServiceTests
         Assert.Equal(fileId, difference.SettlementFileId);
     }
 
+    [Fact]
+    public void Compare_WhenFailedPaymentExistsInSettlementFile_ReturnsFailedButSettled()
+    {
+        // Arrange
+        var fileId = Guid.NewGuid();
+
+        var payment = new Payment
+        {
+            Reference = "P-456",
+            CustomerId = Guid.NewGuid(),
+            ServiceId = Guid.NewGuid(),
+            BillAmount = 100m,
+            FeeAmount = 5m,
+            TotalAmount = 105m,
+            IdempotencyKey = "key-456",
+            RequestHash = "hash-456",
+            Status = PaymentState.Failed
+        };
+
+        var entry = new SettlementEntry
+        {
+            Id = Guid.NewGuid(),
+            SettlementFileId = fileId,
+            PaymentReference = "P-456",
+            Amount = 100m,
+            PaidAt = DateTime.UtcNow
+        };
+
+        var service = new ReconciliationService();
+
+        // Act
+        var differences = service.Compare(
+            fileId,
+            new List<Payment> { payment },
+            new List<SettlementEntry> { entry });
+
+        // Assert
+        var difference = Assert.Single(differences);
+
+        Assert.Equal(DifferenceType.FailedButSettled, difference.DifferenceType);
+        Assert.Equal(payment.Id, difference.PaymentId);
+        Assert.Equal(entry.Id, difference.SettlementEntryId);
+        Assert.Equal(fileId, difference.SettlementFileId);
+    }
+
 
 }
