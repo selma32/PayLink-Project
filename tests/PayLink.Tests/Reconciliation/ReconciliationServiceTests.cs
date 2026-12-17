@@ -75,4 +75,52 @@ public class ReconciliationServiceTests
         Assert.Equal(fileId, difference.SettlementFileId);
     }
 
+
+
+    [Fact]
+    public void Compare_WhenPaymentAndEntryAmountsAreDifferent_ReturnsAmountMismatch()
+    {
+        // Arrange
+        var fileId = Guid.NewGuid();
+
+        var payment = new Payment
+        {
+            Reference = "P-123",
+            CustomerId = Guid.NewGuid(),
+            ServiceId = Guid.NewGuid(),
+            BillAmount = 100m,
+            FeeAmount = 5m,
+            TotalAmount = 105m,
+            IdempotencyKey = "key-123",
+            RequestHash = "hash-123",
+            Status = PaymentState.Completed
+        };
+
+        var entry = new SettlementEntry
+        {
+            Id = Guid.NewGuid(),
+            SettlementFileId = fileId,
+            PaymentReference = "P-123",
+            Amount = 120m,
+            PaidAt = DateTime.UtcNow
+        };
+
+        var payments = new List<Payment> { payment };
+        var entries = new List<SettlementEntry> { entry };
+
+        var service = new ReconciliationService();
+
+        // Act
+        var differences = service.Compare(fileId, payments, entries);
+
+        // Assert
+        var difference = Assert.Single(differences);
+
+        Assert.Equal(DifferenceType.AmountMismatch, difference.DifferenceType);
+        Assert.Equal(payment.Id, difference.PaymentId);
+        Assert.Equal(entry.Id, difference.SettlementEntryId);
+        Assert.Equal(fileId, difference.SettlementFileId);
+    }
+
+
 }
