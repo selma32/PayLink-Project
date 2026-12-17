@@ -6,10 +6,12 @@ public class WalletBalanceCalculator
 {
     public WalletBalance Calculate(Guid walletId, IEnumerable<LedgerEntry> entries)
     {
-        var list = entries.Where(e => e.WalletId == walletId).ToList();
-        var available = list.Where(e => e.Bucket == BalanceBucket.Available).Sum(e => e.Amount);
-        var held = list.Where(e => e.Bucket == BalanceBucket.Held).Sum(e => e.Amount);
-        return new WalletBalance(available, held);
+        var own = entries.Where(e => e.WalletId == walletId).ToList();
+        return new WalletBalance(
+            SumOf(own, BalanceBucket.Available),
+            SumOf(own, BalanceBucket.Held));
     }
 
+    private static decimal SumOf(IEnumerable<LedgerEntry> entries, BalanceBucket bucket)
+        => entries.Where(e => e.Bucket == bucket).Sum(e => e.Amount);
 }
