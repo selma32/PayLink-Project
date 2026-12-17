@@ -11,6 +11,7 @@ public class ReconciliationService
         IEnumerable<SettlementEntry> entries)
     {
         
+    //UnknownEntry
     var paymentReferences = payments
         .Select(payment => payment.Reference)
         .ToHashSet();   // to check if reference is there or not using contains
@@ -34,6 +35,29 @@ public class ReconciliationService
             });
         }
     }
+
+    //CompletedNotInFile
+    var entryReferences = entries
+        .Where(entry => entry.SettlementFileId == settlementFileId)
+        .Select(entry => entry.PaymentReference)
+        .ToHashSet();
+
+    foreach (var payment in payments) //loop on payments in paylink side
+    {
+        if (payment.Status == PaymentState.Completed &&
+            !entryReferences.Contains(payment.Reference))
+        {
+            differences.Add(new ReconciliationDifference
+            {
+                Id = Guid.NewGuid(),
+                SettlementFileId = settlementFileId,
+                PaymentId = payment.Id,
+                SettlementEntryId = null,
+                DifferenceType = DifferenceType.CompletedNotInFile
+            });
+        }
+    }
+
 
     return differences;
 
