@@ -2,10 +2,13 @@ using PayLink.Api.Fees;
 using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 using PayLink.Api.Data;
+using PayLink.Api.Billers;
 using PayLink.Api.Accounts;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddValidation();
+builder.Services.AddScoped<BillerCatalogService>();
+builder.Services.AddScoped<BillerCatalogQueryService>();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
@@ -29,6 +32,8 @@ builder.Services.AddScoped<FeeCalculator>(serviceProvider =>
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+app.MapBillerCatalogCustomer();
+app.MapBillerCatalogAdmin();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
