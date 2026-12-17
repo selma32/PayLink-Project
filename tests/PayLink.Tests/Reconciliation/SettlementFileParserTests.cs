@@ -35,4 +35,51 @@ public class SettlementFileParserTests
             DateTime.Parse("2026-12-17T10:30:00Z").ToUniversalTime(),
             entry.PaidAt.ToUniversalTime());
     }
+
+    [Fact]
+    public void Parse_WhenJsonIsInvalid_ThrowsJsonException()
+    {
+        // Arrange
+        var json = "{ invalid json }";
+        var parser = new SettlementFileParser();
+
+        // Act & Assert
+        Assert.Throws<System.Text.Json.JsonException>(
+            () => parser.Parse(json));
+    }
+    [Fact]
+    public void Parse_WhenEntriesPropertyIsMissing_ThrowsJsonException()
+    {
+        // Arrange
+        var json = """
+        {
+            "payments": []
+        }
+        """;
+
+        var parser = new SettlementFileParser();
+
+        // Act & Assert
+        Assert.Throws<System.Text.Json.JsonException>(
+            () => parser.Parse(json));
+    }
+    [Fact]
+    public void Parse_WhenEntriesArrayIsEmpty_ReturnsEmptyList()
+    {
+        // Arrange
+        var json = """
+        {
+            "entries": []
+        }
+        """;
+
+        var parser = new SettlementFileParser();
+
+        // Act
+        var entries = parser.Parse(json);
+
+        // Assert
+        Assert.Empty(entries);
+    }
+
 }
