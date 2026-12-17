@@ -3,10 +3,15 @@ var app = builder.Build();
 
 app.MapGet("/bills/{meterNumber}", async (string meterNumber, decimal? amount, int? delay) =>
 {
-    if (delay is > 0)
+    if (meterNumber == "TIMEOUT")
+    {
+        await Task.Delay(TimeSpan.FromSeconds(11));
+    }
+    else if (delay is > 0)
     {
         await Task.Delay(TimeSpan.FromSeconds(delay.Value));
     }
+
     return Results.Ok(new BillResponse(meterNumber, amount ?? 350.00m, "EGP"));
 });
 

@@ -11,7 +11,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddValidation();
 builder.Services.AddScoped<BillerCatalogService>();
 builder.Services.AddScoped<BillerCatalogQueryService>();
+builder.Services.AddHttpClient<ElectroCoClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Billers:ElectroCo:BaseUrl"]!);
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddScoped<IBillerAdapter, ElectroCoAdapter>();
 builder.Services.AddScoped<BillerAdapterFactory>();
+
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
@@ -66,6 +73,13 @@ app.MapGet("/weatherforecast", () =>
 .WithName("GetWeatherForecast");
 
 app.MapGet("/health", () => Results.Ok("healthy"));
+app.MapGet("/test/electroco/{meterNumber}", async (
+    string meterNumber,
+    ElectroCoClient client) =>
+{
+    var result = await client.GetBillerAsync(meterNumber);
+    return Results.Ok(result);
+});
 app.Run();
 
 record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
