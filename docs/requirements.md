@@ -1165,8 +1165,24 @@ Decision: No. Only Completed payments count as money. Failed payments are counte
 **Q36. Does "failures per biller" include Rejected payments? (US-28)**\
 Decision: No. Only Failed payments (the biller side) are counted.
 
+
+
 **Q37. What counts as "a day" in the daily report? (US-28)**\
 Decision: Cairo time (Africa/Cairo), from midnight to midnight.
+
+
+**Q38 – Unknown Payment with Amount Mismatch**
+
+Requirements:
+- US-26 Scenario 3 says an Unknown payment listed as received in the settlement file becomes Completed.
+- Q30 says a matching payment reference with a different amount must produce an AmountMismatch difference.
+
+The requirements do not explicitly clarify whether an Unknown payment should become Completed when its reference exists but its amount differs.
+
+**Current implementation decision:**  
+Only transition Unknown → Completed when both the payment reference and amount match. Otherwise, keep the payment Unknown and report AmountMismatch.
+
+
 
 **Q38. Which payments count toward the daily payment limit? (US-18)**
 Decision: Payments in FundsHeld, SentToBiller, Unknown and Completed count. Rejected, Failed and Refunded payments do not. A day is a Cairo-time day (Africa/Cairo), midnight to midnight.
