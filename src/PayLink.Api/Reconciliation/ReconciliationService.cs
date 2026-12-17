@@ -28,29 +28,22 @@ public class ReconciliationService
             if (!paymentByReference.TryGetValue(
                     entry.PaymentReference, out var matchingPayment))
             {
-                differences.Add(new ReconciliationDifference
-                {
-                    Id = Guid.NewGuid(),
-                    SettlementFileId = settlementFileId,
-                    PaymentId = null,
-                    SettlementEntryId = entry.Id,
-                    DifferenceType = DifferenceType.UnknownEntry
-                });
+               differences.Add(CreateDifference(
+                settlementFileId,
+                paymentId: null,
+                settlementEntryId: entry.Id,
+                DifferenceType.UnknownEntry));
 
                 continue;
             }
             // PayLink says the payment failed, but the biller reports it as settled.
             if (matchingPayment.Status == PaymentState.Failed)
             {
-                differences.Add(new ReconciliationDifference
-                {
-                    Id = Guid.NewGuid(),
-                    SettlementFileId = settlementFileId,
-                    PaymentId = matchingPayment.Id,
-                    SettlementEntryId = entry.Id,
-                    DifferenceType = DifferenceType.FailedButSettled
-                });
-
+                differences.Add(CreateDifference(
+                    settlementFileId,
+                    matchingPayment.Id,
+                    entry.Id,
+                    DifferenceType.FailedButSettled));
                 continue;
             }
 
@@ -58,14 +51,11 @@ public class ReconciliationService
             // not TotalAmount (which includes PayLink fees).
             if (entry.Amount != matchingPayment.BillAmount)
             {
-                differences.Add(new ReconciliationDifference
-                {
-                    Id = Guid.NewGuid(),
-                    SettlementFileId = settlementFileId,
-                    PaymentId = matchingPayment.Id,
-                    SettlementEntryId = entry.Id,
-                    DifferenceType = DifferenceType.AmountMismatch
-                });
+                differences.Add(CreateDifference(
+                    settlementFileId,
+                    matchingPayment.Id,
+                    entry.Id,
+                    DifferenceType.AmountMismatch));
             }
         }
 
@@ -79,20 +69,32 @@ public class ReconciliationService
             if (payment.Status == PaymentState.Completed &&
                 !entryReferences.Contains(payment.Reference))
             {
-                differences.Add(new ReconciliationDifference
-                {
-                    Id = Guid.NewGuid(),
-                    SettlementFileId = settlementFileId,
-                    PaymentId = payment.Id,
-                    SettlementEntryId = null,
-                    DifferenceType = DifferenceType.CompletedNotInFile
-                });
+                differences.Add(CreateDifference(
+                    settlementFileId,
+                    payment.Id,
+                    settlementEntryId: null,
+                    DifferenceType.CompletedNotInFile));
             }
         }
 
         return differences;
     }
 
+        private static ReconciliationDifference CreateDifference(
+        Guid settlementFileId,
+        Guid? paymentId,
+        Guid? settlementEntryId,
+        DifferenceType differenceType)
+        {
+        return new ReconciliationDifference
+            {
+                Id = Guid.NewGuid(),
+                SettlementFileId = settlementFileId,
+                PaymentId = paymentId,
+                SettlementEntryId = settlementEntryId,
+                DifferenceType = differenceType
+            };
+        }
 
 
 
