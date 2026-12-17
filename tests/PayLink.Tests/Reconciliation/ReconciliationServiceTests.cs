@@ -1,0 +1,43 @@
+
+using PayLink.Api.Payments;
+using PayLink.Api.Reconciliation;
+
+namespace PayLink.Tests.Reconciliation;
+
+public class ReconciliationServiceTests
+{
+    [Fact]
+    public void Compare_WhenEntryHasNoMatchingPayment_ReturnsUnknownEntry()
+    {
+        // Arrange
+        var fileId = Guid.NewGuid();
+        var entryId = Guid.NewGuid();
+
+        var entries = new List<SettlementEntry>
+        {
+            new()
+            {
+                Id = entryId,
+                SettlementFileId = fileId,
+                PaymentReference = "P-123",
+                Amount = 100m,
+                PaidAt = DateTime.UtcNow
+            }
+        };
+
+        var payments = new List<Payment>();
+
+        var service = new ReconciliationService();
+
+        // Act
+        var differences = service.Compare(fileId, payments, entries);
+
+        // Assert
+        var difference = Assert.Single(differences);
+
+        Assert.Equal(DifferenceType.UnknownEntry, difference.DifferenceType);
+        Assert.Null(difference.PaymentId);
+        Assert.Equal(entryId, difference.SettlementEntryId);
+        Assert.Equal(fileId, difference.SettlementFileId);
+    }
+}
