@@ -39,6 +39,20 @@ public class ReconciliationService
 
                 continue;
             }
+            // PayLink says the payment failed, but the biller reports it as settled.
+            if (matchingPayment.Status == PaymentState.Failed)
+            {
+                differences.Add(new ReconciliationDifference
+                {
+                    Id = Guid.NewGuid(),
+                    SettlementFileId = settlementFileId,
+                    PaymentId = matchingPayment.Id,
+                    SettlementEntryId = entry.Id,
+                    DifferenceType = DifferenceType.FailedButSettled
+                });
+
+                continue;
+            }
 
             // The biller settlement amount should match BillAmount,
             // not TotalAmount (which includes PayLink fees).
