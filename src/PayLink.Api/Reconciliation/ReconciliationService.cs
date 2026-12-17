@@ -5,61 +5,84 @@ namespace PayLink.Api.Reconciliation;
 
 public class ReconciliationService
 {
+        
     public IReadOnlyList<ReconciliationDifference> Compare(
         Guid settlementFileId,
         IEnumerable<Payment> payments,
         IEnumerable<SettlementEntry> entries)
     {
-        
-    //UnknownEntry
-    var paymentReferences = payments
-        .Select(payment => payment.Reference)
-        .ToHashSet();   // to check if reference is there or not using contains
+        var paymentList = payments.ToList();
 
-    var differences = new List<ReconciliationDifference>();
+        var fileEntries = entries
+            .Where(entry => entry.SettlementFileId == settlementFileId)
+            .ToList();
 
-    foreach (var entry in entries)   // loop on all Settlement Entry
-    {
-        if (entry.SettlementFileId != settlementFileId)   // make sure it belongs to the required file, if it is not move past it
-            continue; 
+        var paymentByReference = paymentList
+            .ToDictionary(payment => payment.Reference);
 
-        if (!paymentReferences.Contains(entry.PaymentReference))  // discover the unkown entry "if the entry's reference not in our payments"
+        var differences = new List<ReconciliationDifference>();
+
+        // Check every settlement entry.
+        foreach (var entry in fileEntries)
         {
-            differences.Add(new ReconciliationDifference    // build a difference each has ""
+            if (!paymentByReference.TryGetValue(
+                    entry.PaymentReference, out var matchingPayment))
             {
-                Id = Guid.NewGuid(),
-                SettlementFileId = settlementFileId,
-                PaymentId = null,
-                SettlementEntryId = entry.Id,
-                DifferenceType = DifferenceType.UnknownEntry
-            });
+                differences.Add(new ReconciliationDifference
+                {
+                    Id = Guid.NewGuid(),
+                    SettlementFileId = settlementFileId,
+                    PaymentId = null,
+                    SettlementEntryId = entry.Id,
+                    DifferenceType = DifferenceType.UnknownEntry
+                });
+
+                continue;
+            }
+
+            // The biller settlement amount should match BillAmount,
+            // not TotalAmount (which includes PayLink fees).
+            if (entry.Amount != matchingPayment.BillAmount)
+            {
+                differences.Add(new ReconciliationDifference
+                {
+                    Id = Guid.NewGuid(),
+                    SettlementFileId = settlementFileId,
+                    PaymentId = matchingPayment.Id,
+                    SettlementEntryId = entry.Id,
+                    DifferenceType = DifferenceType.AmountMismatch
+                });
+            }
         }
-    }
 
-    //CompletedNotInFile
-    var entryReferences = entries
-        .Where(entry => entry.SettlementFileId == settlementFileId)
-        .Select(entry => entry.PaymentReference)
-        .ToHashSet();
+        // Find completed payments missing from the settlement file.
+        var entryReferences = fileEntries
+            .Select(entry => entry.PaymentReference)
+            .ToHashSet();
 
-    foreach (var payment in payments) //loop on payments in paylink side
-    {
-        if (payment.Status == PaymentState.Completed &&
-            !entryReferences.Contains(payment.Reference))
+        foreach (var payment in paymentList)
         {
-            differences.Add(new ReconciliationDifference
+            if (payment.Status == PaymentState.Completed &&
+                !entryReferences.Contains(payment.Reference))
             {
-                Id = Guid.NewGuid(),
-                SettlementFileId = settlementFileId,
-                PaymentId = payment.Id,
-                SettlementEntryId = null,
-                DifferenceType = DifferenceType.CompletedNotInFile
-            });
+                differences.Add(new ReconciliationDifference
+                {
+                    Id = Guid.NewGuid(),
+                    SettlementFileId = settlementFileId,
+                    PaymentId = payment.Id,
+                    SettlementEntryId = null,
+                    DifferenceType = DifferenceType.CompletedNotInFile
+                });
+            }
         }
+
+        return differences;
     }
 
 
-    return differences;
 
-    }
+
+
+
+    
 }
