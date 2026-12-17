@@ -15,7 +15,7 @@ public class BillerAdapterFactory
     {
         var adapter = _adapters.FirstOrDefault(a => a.BillerCode == biller.Code);
 
-        if(adapter == null)
+        if (adapter == null)
             throw new NotSupportedException($"No adapter registered for biller: {biller.Code}");
 
         return adapter;
