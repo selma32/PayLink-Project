@@ -4,11 +4,14 @@ using Microsoft.EntityFrameworkCore;
 using PayLink.Api.Data;
 using PayLink.Api.Billers;
 using PayLink.Api.Accounts;
+using PayLink.Api.Integrations;
 
 var builder = WebApplication.CreateBuilder(args);
+
 builder.Services.AddValidation();
 builder.Services.AddScoped<BillerCatalogService>();
 builder.Services.AddScoped<BillerCatalogQueryService>();
+builder.Services.AddScoped<BillerAdapterFactory>();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
