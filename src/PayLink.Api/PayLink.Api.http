@@ -1,6 +1,52 @@
 @PayLink_Api_HostAddress = http://localhost:5056
 
+### Get weather forecast
 GET {{PayLink_Api_HostAddress}}/weatherforecast/
 Accept: application/json
 
-###
+
+### Create a new biller
+POST {{PayLink_Api_HostAddress}}/api/admin/billers
+Content-Type: application/json
+X-Admin-Id: <ADMIN_ID>
+
+{
+    "Code": "ECO04",
+    "Name": "ElectroCo",
+    "Category": "Electricity",
+    "IntegrationType": "RestJson",
+    "BaseUrl": "https://electroco.com/api",
+    "TimeoutSeconds": 10,
+    "Reason": "Integration with ElectroCo for electricity bill payments"
+}
+
+
+### Create a new service for a biller
+POST {{PayLink_Api_HostAddress}}/api/admin/billers/2fb98195-ab00-49f2-8dcb-c502eb48cc36/services
+Content-Type: application/json
+X-Admin-Id: <ADMIN_ID>
+
+{
+    "Name": "Electricity Bill",
+    "MinAmount": 5,
+    "MaxAmount": 10000,
+    "Fields": [
+        {
+            "Name": "meter_number",
+            "FieldType": "String",
+            "IsRequired": true,
+            "DisplayOrder": 1
+        }
+    ],
+    "Reason": "Adding electricity bill service"
+}
+
+
+### Get all billers
+GET {{PayLink_Api_HostAddress}}/api/billers
+
+
+### One service with its fields
+GET {{PayLink_Api_HostAddress}}/api/billers/services/<serviceId>
+
+
