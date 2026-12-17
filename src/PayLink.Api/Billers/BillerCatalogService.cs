@@ -15,12 +15,12 @@ public class BillerCatalogService(AppDbContext db, IOptions<BillerCatalogOptions
         if (string.IsNullOrWhiteSpace(r.Reason))
             throw new CatalogValidationException("A reason is required for this change.");
 
-        if(string.IsNullOrWhiteSpace(r.Code) || string.IsNullOrWhiteSpace(r.Name)) //name and code required constraint
+        if (string.IsNullOrWhiteSpace(r.Code) || string.IsNullOrWhiteSpace(r.Name)) //name and code required constraint
             throw new CatalogValidationException("Biller code and name are required.");
 
-        if(r.TimeoutSeconds <= 0) //time constraint
+        if (r.TimeoutSeconds <= 0) //time constraint
             throw new CatalogValidationException("Timeout must be greater than 0.");
-        
+
         var category = ParseEnum<BillerCategory>(r.Category, "category");
         var integration = ParseEnum<IntegrationType>(r.IntegrationType, "integration type");
 
@@ -179,28 +179,40 @@ public class BillerCatalogService(AppDbContext db, IOptions<BillerCatalogOptions
     private static IEnumerable<ServiceInputField> ToFields(Guid serviceId, List<InputFieldDto> fields) =>
         fields.Select(f => new ServiceInputField
         {
-            Id = Guid.NewGuid(), ServiceId = serviceId, Name = f.Name,
+            Id = Guid.NewGuid(),
+            ServiceId = serviceId,
+            Name = f.Name,
             FieldType = ParseEnum<InputFieldType>(f.FieldType, "input field type"),
-            IsRequired = f.IsRequired, DisplayOrder = f.DisplayOrder
+            IsRequired = f.IsRequired,
+            DisplayOrder = f.DisplayOrder
         });
 
 
     private static string Snapshot(Biller b) => JsonSerializer.Serialize(new
     {
-        b.Code, b.Name, Category = b.Category.ToString(),
+        b.Code,
+        b.Name,
+        Category = b.Category.ToString(),
         IntegrationType = b.IntegrationType.ToString(),
-        b.BaseUrl, b.TimeoutSeconds, b.IsActive
+        b.BaseUrl,
+        b.TimeoutSeconds,
+        b.IsActive
     });
 
     private static string Snapshot(BillerService s, List<InputFieldDto>? fields) => JsonSerializer.Serialize(new
-        { s.Name, s.MinAmount, s.MaxAmount, s.IsActive, Fields = fields });
+    { s.Name, s.MinAmount, s.MaxAmount, s.IsActive, Fields = fields });
 
     private void Audit(Guid actorId, string action, string entityType, Guid entityId,
         string? oldValue, string? newValue, string reason) =>
         db.AuditLogs.Add(new AuditLog
         {
-            ActorId = actorId, Action = action, EntityType = entityType,
-            EntityId = entityId.ToString(), OldValue = oldValue, NewValue = newValue,
-            Reason = reason, CreatedAt = DateTime.UtcNow
+            ActorId = actorId,
+            Action = action,
+            EntityType = entityType,
+            EntityId = entityId.ToString(),
+            OldValue = oldValue,
+            NewValue = newValue,
+            Reason = reason,
+            CreatedAt = DateTime.UtcNow
         });
 }
