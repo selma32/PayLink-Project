@@ -1,0 +1,46 @@
+using PayLink.Api.Billers;
+using PayLink.Api.Integrations;
+using Xunit;
+
+public class BillerAdapterFactoryTests
+{
+    private class FakeAdapter : IBillerAdapter
+    {
+        public string BillerCode { get; }
+        public FakeAdapter(string code)
+        {
+            BillerCode = code;
+        }
+
+        public Task<BillerResult> GetBillerAsync(string accountNumber)
+        {
+            throw new NotImplementedException();
+        }
+    }
+
+    [Fact]
+    public void GetAdapter_ReturnsMatchingAdapter()
+    {
+        var adaptor1 = new FakeAdapter("E001");
+        var adaptor2 = new FakeAdapter("W001");
+
+        var factory = new BillerAdapterFactory(new[] { adaptor1, adaptor2 });
+
+        var biller = new Biller { Code = "E001" };
+
+        var result = factory.GetAdapter(biller);
+
+        Assert.Equal(adaptor1, result);
+    }
+
+    [Fact]
+    public void GetAdapter_ThrowsNotSupportedException_WhenNoMatchingAdapter()
+    {
+
+        var factory = new BillerAdapterFactory(new[] { new FakeAdapter("E001") });
+
+        var biller = new Biller { Code = "W002" };
+
+        Assert.Throws<NotSupportedException>(() => factory.GetAdapter(biller));
+    }
+}
