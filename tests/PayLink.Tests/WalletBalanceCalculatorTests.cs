@@ -39,4 +39,20 @@ public class WalletBalanceCalculatorTests
         Assert.Equal(500m, balance.Available);
         Assert.Equal(0m, balance.Held);
     }
+    [Fact]
+    public void A_hold_moves_money_from_available_to_held()
+    {
+        var calculator = new WalletBalanceCalculator();
+        var entries = new List<LedgerEntry>
+        {
+            Entry(WalletId, LedgerEntryType.TopUp, BalanceBucket.Available, 500m),
+            Entry(WalletId, LedgerEntryType.Hold, BalanceBucket.Available, -352.50m),
+            Entry(WalletId, LedgerEntryType.Hold, BalanceBucket.Held, 352.50m)
+        };
+
+        var balance = calculator.Calculate(WalletId, entries);
+
+        Assert.Equal(147.50m, balance.Available);
+        Assert.Equal(352.50m, balance.Held);
+    }
 }
