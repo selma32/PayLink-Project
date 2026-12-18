@@ -31,7 +31,7 @@ public class ElectroCoClient
                 : new BillerResult(BillerOutcome.Success, ToPounds(bill.AmountDuePiasters), bill.CurrencyCode);
         }
         catch (OperationCanceledException) { return new BillerResult(BillerOutcome.Timeout); }
-        catch (HttpRequestException) { return new BillerResult(BillerOutcome.Timeout); }
+        catch (HttpRequestException) { return new BillerResult(BillerOutcome.Failed); }
     }
 
     public async Task<BillerResult> PayAsync(string paymentReference, string meterNumber, decimal amount, CancellationToken ct = default)
