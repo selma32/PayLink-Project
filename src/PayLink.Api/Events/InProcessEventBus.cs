@@ -8,5 +8,5 @@ public class InProcessEventBus : IEventPublisher
 
     public ChannelReader<PaymentEvent> Reader => _channel.Reader;
 
-    public void Publish(PaymentEvent paymentEvent) => throw new NotImplementedException();
+    public void Publish(PaymentEvent paymentEvent) => _channel.Writer.TryWrite(paymentEvent);
 }
