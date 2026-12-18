@@ -11,4 +11,11 @@ public interface IPaymentRepository
     Task<List<Payment>> GetPaymentsDueForRequeryAsync(
         DateTime utcNow,
         CancellationToken cancellationToken = default);
+
+    // Finds a payment by its reference and customer.
+    Task<Payment?> FindByReferenceAsync(
+        string reference,
+        Guid customerId,
+        CancellationToken cancellationToken = default);
+
 }

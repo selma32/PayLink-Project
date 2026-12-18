@@ -1,6 +1,6 @@
 # Pattern note: Strategy
 
-Pattern: Strategy.Code: `src/PayLink.Api/Fees/`. Tests: `tests/PayLink.Tests/Fees/`.
+Pattern: Strategy. Code: `src/PayLink.Api/Fees/`. Tests: `tests/PayLink.Tests/Fees/`.
 
 ## Problem
 The service fee depends on the service type: a fixed amount for electricity and water, a percentage with a

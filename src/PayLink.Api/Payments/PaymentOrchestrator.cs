@@ -15,6 +15,41 @@ public interface IBillerPayer
         CancellationToken cancellationToken = default);
 }
 
+// Bridges PaymentOrchestrator with the available biller adapters.
+public class BillerPayer : IBillerPayer
+{
+    private readonly IEnumerable<IBillerAdapter> _adapters;
+
+    public BillerPayer(IEnumerable<IBillerAdapter> adapters)
+    {
+        _adapters = adapters;
+    }
+
+    // Selects the correct adapter and forwards the payment request.
+    public async Task<BillerResult> PayAsync(
+        string billerCode,
+        string paymentReference,
+        decimal amount,
+        string billReference,
+        CancellationToken cancellationToken = default)
+    {
+        var adapter = _adapters.FirstOrDefault(a =>
+            string.Equals(
+                a.BillerCode,
+                billerCode,
+                StringComparison.OrdinalIgnoreCase));
+
+        if (adapter is null)
+            throw new NotSupportedException(
+                $"No adapter registered for biller: {billerCode}");
+
+        return await adapter.PayAsync(
+            paymentReference,
+            billReference,
+            amount,
+            cancellationToken);
+    }
+}
 public class PaymentOrchestrator(
     PaymentService paymentService,
     IPaymentRepository repository,
