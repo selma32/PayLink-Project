@@ -50,6 +50,10 @@ builder.Services.AddScoped<CommissionService>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+using (var scope = app.Services.CreateScope())
+{
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
 app.MapBillerCatalogCustomer();
 app.MapBillerCatalogAdmin();
 app.MapFeeAdmin();
