@@ -9,6 +9,7 @@ using PayLink.Api.Reconciliation;
 using PayLink.Api.Integrations;
 using PayLink.Api.Notifications;
 using PayLink.Api.Events;
+using PayLink.Api.Fraud;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -25,7 +26,6 @@ builder.Services.AddHttpClient<ElectroCoClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 builder.Services.AddScoped<IBillerAdapter, ElectroCoAdapter>();
-builder.Services.AddScoped<BillerAdapterFactory>();
 builder.Services.AddScoped<ITopupService, TopupService>();
 
 builder.Services.AddHttpClient<AquaCoClient>(client =>
@@ -41,7 +41,16 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
 builder.Services.AddScoped<PaymentOrchestrator>();
+builder.Services.AddScoped<PaymentService>();
+builder.Services.AddScoped<IBillerPayer, BillerPayer>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<PaymentRequeryScheduler>();
+builder.Services.Configure<FraudSettings>(
+    builder.Configuration.GetSection("Fraud"));
+builder.Services.AddScoped<FraudHandler>(sp =>
+    FraudChainBuilder.Build(
+        sp.GetRequiredService<IOptions<FraudSettings>>().Value,
+        sp.GetRequiredService<IAccountBlocker>()));
 builder.Services.Configure<BillerCatalogOptions>(
     builder.Configuration.GetSection("BillerCatalog"));
 builder.Services.AddScoped<AuditWriter>();
@@ -90,6 +99,8 @@ app.MapBillerCatalogAdmin();
 app.MapFeeAdmin();
 app.MapReconciliationAdmin();
 app.MapNotificationAdmin();
+app.MapPaymentInquiryEndpoints();
+app.MapPaymentEndpoints();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

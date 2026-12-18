@@ -48,4 +48,18 @@ public class PaymentRepository : IPaymentRepository
                 (p.NextRequeryAt == null || p.NextRequeryAt <= utcNow))
             .ToListAsync(cancellationToken);
     }
+
+    // Finds a payment by reference for a specific customer.
+    public async Task<Payment?> FindByReferenceAsync(
+        string reference,
+        Guid customerId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _db.Payments
+            .Include(p => p.History)
+            .FirstOrDefaultAsync(
+                p => p.Reference == reference &&
+                     p.CustomerId == customerId,
+                cancellationToken);
+    }
 }

@@ -34,4 +34,16 @@ public class InMemoryPaymentRepository : IPaymentRepository
 
         return Task.FromResult(payments);
     }
+    // Finds a customer's payment by its reference in the in-memory test data.
+    public Task<Payment?> FindByReferenceAsync(
+        string reference,
+        Guid customerId,
+        CancellationToken cancellationToken = default)
+    {
+        var payment = _payments.Values.FirstOrDefault(p =>
+            p.Reference == reference &&
+            p.CustomerId == customerId);
+        return Task.FromResult(payment);
+    }
+
 }
