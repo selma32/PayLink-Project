@@ -52,7 +52,7 @@ builder.Services.AddHttpClient<TopUpNetClient>(client =>
 });
 builder.Services.AddScoped<ITopupService, TopupService>();
 builder.Services.AddScoped<IBillerAdapter, TopUpNetAdapter>();
-
+builder.Services.AddBillerAdapters();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
