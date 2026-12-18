@@ -13,6 +13,7 @@ public class FeeCalculator
     {
         _settings = settings;
     }
+    public decimal AgentCommissionRate => _settings.AgentCommissionPercentage;
 
     public decimal CalculateFee(string serviceType, decimal amount)
         => CalculateFee(serviceType, amount, null, DateTime.UtcNow);
