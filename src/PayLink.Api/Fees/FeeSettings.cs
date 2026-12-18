@@ -22,4 +22,5 @@ public class FeeSettings
     public DateTime PromotionStartDate { get; set; }
 
     public DateTime PromotionEndDate { get; set; }
+    public FeeSettings Clone() => (FeeSettings)MemberwiseClone();
 }
