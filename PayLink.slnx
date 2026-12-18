@@ -5,6 +5,6 @@
     <Project Path="src/PayLink.Api/PayLink.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/PayLink.Tests/PayLink.Tests.csproj" />
+    <Project Path="src/PayLink.Api/PayLink.Tests/PayLink.Tests.csproj" />
   </Folder>
 </Solution>
