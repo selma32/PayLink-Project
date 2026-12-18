@@ -6,6 +6,7 @@ using PayLink.Api.Payments;
 
 namespace PayLink.Tests;
 
+[Collection("Database")]
 [Trait("Category", "Integration")]
 public class WalletConcurrencyTests : IAsyncLifetime
 {

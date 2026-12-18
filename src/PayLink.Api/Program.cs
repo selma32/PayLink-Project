@@ -21,6 +21,8 @@ builder.Services.AddHttpClient<ElectroCoClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 builder.Services.AddScoped<IBillerAdapter, ElectroCoAdapter>();
+builder.Services.AddScoped<BillerAdapterFactory>();
+builder.Services.AddScoped<ITopupService, TopupService>();
 
 builder.Services.AddHttpClient<AquaCoClient>(client =>
 {
@@ -109,7 +111,23 @@ app.MapGet("/test/electroco/{meterNumber}", async (
     var result = await client.InquireAsync(meterNumber);
     return Results.Ok(result);
 });
+
+app.MapPost("/api/topups", async (TopupApiRequest body, HttpRequest http, ITopupService topups) =>
+{
+    var key = http.Headers["Idempotency-Key"].ToString();
+    try
+    {
+        var result = await topups.TopUpAsync(new TopupRequest(
+            body.CustomerId, body.Source, body.Amount, key, body.AgentId, body.CardNumber));
+        return Results.Ok(result);
+    }
+    catch (TopupValidationException ex) { return Results.BadRequest(new { error = ex.Message }); }
+    catch (IdempotencyConflictException ex) { return Results.Conflict(new { error = ex.Message }); }
+});
+
+
 app.Run();
+
 
 record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
 {
