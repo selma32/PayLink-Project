@@ -70,3 +70,7 @@ docs/                   design diagrams, architecture decisions (docs/adr), prom
 Features are built test-first: the commit history shows a failing test, then the code, then the cleanup.
 Every pull request is reviewed by another team member. CI runs build, format check, tests with coverage,
 then deploys the `main` branch with a health check and an automatic rollback.
+
+# Note
+If you get "port is already allocated" for 5432, another PostgreSQL is running on your machine. Stop it, or stop
+any other PayLink containers with `docker compose down`.
