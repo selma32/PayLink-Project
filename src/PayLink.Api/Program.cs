@@ -25,6 +25,7 @@ builder.Services.AddScoped<PaymentSearchService>();
 builder.Services.AddScoped<IRegistrationService, RegistrationService>();
 builder.Services.AddScoped<IWalletQueryService, WalletQueryService>();
 builder.Services.AddScoped<IVerificationService, VerificationService>();
+builder.Services.AddScoped<IRefundService, RefundService>();
 
 //ElectroCo
 builder.Services.AddHttpClient<ElectroCoClient>(client =>
@@ -124,6 +125,7 @@ using (var scope = app.Services.CreateScope())
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
 }
 app.MapBillerCatalogCustomer();
+app.MapRefundEndpoints();
 app.MapBillerCatalogAdmin();
 app.MapFeeAdmin();
 app.MapReconciliationAdmin();
