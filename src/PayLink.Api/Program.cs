@@ -101,12 +101,28 @@ builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<FeeCalculator>(sp =>
     new FeeCalculator(sp.GetRequiredService<SettingsService>().LoadFeeSettings()));
 builder.Services.AddScoped<CommissionService>();
-builder.Services.AddSingleton<InProcessEventBus>();
-builder.Services.AddSingleton<IEventPublisher>(sp => sp.GetRequiredService<InProcessEventBus>());
+
+// Events: RabbitMQ when EventBus:Provider is "RabbitMq" (docker compose), otherwise the in-process bus.
+if (builder.Configuration["EventBus:Provider"] == "RabbitMq")
+{
+    builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMq"));
+    builder.Services.AddSingleton<RabbitMqConnection>();
+    builder.Services.AddSingleton<RabbitMqPublisher>();
+    builder.Services.AddSingleton<IEventPublisher>(sp => sp.GetRequiredService<RabbitMqPublisher>());
+    builder.Services.AddSingleton<IReconciliationPublisher>(sp => sp.GetRequiredService<RabbitMqPublisher>());
+    builder.Services.AddHostedService<RabbitMqConsumer>();
+}
+else
+{
+    builder.Services.AddSingleton<InProcessEventBus>();
+    builder.Services.AddSingleton<IEventPublisher>(sp => sp.GetRequiredService<InProcessEventBus>());
+    builder.Services.AddSingleton<IReconciliationPublisher, NoOpReconciliationPublisher>();
+    builder.Services.AddHostedService<PaymentEventConsumer>();
+}
+
 builder.Services.AddScoped<IPaymentNotifier, EventPaymentNotifier>();
 builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<PaymentEventProcessor>();
-builder.Services.AddHostedService<PaymentEventConsumer>();
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
