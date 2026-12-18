@@ -1,6 +1,9 @@
 @PayLink_Api_HostAddress = http://localhost:5056
+@Mock_ElectroCo_HostAddress = http://localhost:5162
 @Mock_AquaCo_HostAddress = http://localhost:5022
-@Mock_ElectroCo_HostAddress = http://localhost:5062
+@Mock_MockTopUpNet_HostAddress = http://localhost:5299
+
+
 
 ### Get weather forecast
 GET {{PayLink_Api_HostAddress}}/weatherforecast/
@@ -49,8 +52,16 @@ GET {{PayLink_Api_HostAddress}}/api/billers
 
 
 ### One service with its fields
-GET {{PayLink_Api_HostAddress}}/api/billers/services/<serviceId>
+GET {{PayLink_Api_HostAddress}}/api/billers/services/2874b7fb-3d90-4366-bdb2-60aab0129a01
 
+
+
+
+### --------------------- Electro Co ---------------------
+
+
+### --------------------- Aqua Co ---------------------
+GET {{Mock_AquaCo_HostAddress}}/health
 
 ### Inquiry (takes 2-4 s)
 POST {{Mock_AquaCo_HostAddress}}/aquaco
@@ -76,5 +87,38 @@ Content-Type: text/xml
   </soap:Body>
 </soap:Envelope>
 
+
+### --------------------- TopUpNet ---------------------
+
+
+POST {{Mock_MockTopUpNet_HostAddress}}/topups
+Content-Type: application/json
+
+{
+  "reference": "TOPUP001",
+  "phoneNumber": "01012345678",
+  "amount": 100,
+  "callbackUrl": "http://localhost:5056/api/callbacks/topupnet"
+}
+
 ###
-GET {{Mock_AquaCo_HostAddress}}/health
+POST {{Mock_MockTopUpNet_HostAddress}}/topups?delay=5&fail=true
+Content-Type: application/json
+
+{
+  "reference": "TOPUP002",
+  "phoneNumber": "01012345678",
+  "amount": 100,
+  "callbackUrl": "http://localhost:5056/api/callbacks/topupnet"
+}
+
+### Duplicate callback (Hard Case 6)
+POST {{Mock_MockTopUpNet_HostAddress}}/topups?delay=5&duplicate=true
+Content-Type: application/json
+
+{
+  "reference": "TOPUP003",
+  "phoneNumber": "01012345678",
+  "amount": 100,
+  "callbackUrl": "http://localhost:5056/api/callbacks/topupnet"
+}

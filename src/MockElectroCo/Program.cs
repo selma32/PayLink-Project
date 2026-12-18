@@ -8,6 +8,7 @@ app.MapPost("/payments", async (PaymentRequest r, int? delay, bool? fail) =>
     if (delay is > 0) await Task.Delay(TimeSpan.FromSeconds(delay.Value));
     if (fail == true || r.MeterNumber == "REFUSE")
         return Results.BadRequest(new { error = "Payment refused" });
+
     var rec = payments.GetOrAdd(r.Reference, _ => new PaymentRecord(Guid.NewGuid().ToString("N"), "PAID"));
     return Results.Ok(new { receiptId = rec.ReceiptId, status = rec.Status });
 });
@@ -15,7 +16,8 @@ app.MapPost("/payments", async (PaymentRequest r, int? delay, bool? fail) =>
 app.MapGet("/payments/{reference}", (string reference) =>
     payments.TryGetValue(reference, out var rec)
         ? Results.Ok(new { receiptId = rec.ReceiptId, status = rec.Status })
-        : Results.NotFound());
+        : Results.NotFound()
+);
 
 app.Run();
 
