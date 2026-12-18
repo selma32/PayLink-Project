@@ -90,7 +90,6 @@ Content-Type: text/xml
 
 ### --------------------- TopUpNet ---------------------
 
-
 POST {{Mock_MockTopUpNet_HostAddress}}/topups
 Content-Type: application/json
 
