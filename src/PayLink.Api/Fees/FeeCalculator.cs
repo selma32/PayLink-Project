@@ -15,9 +15,7 @@ public class FeeCalculator
     }
 
     public decimal CalculateFee(string serviceType, decimal amount)
-    {
-        return CalculateFee(serviceType, amount, null, DateTime.Now);
-    }
+        => CalculateFee(serviceType, amount, null, DateTime.UtcNow);
 
     public decimal CalculateFee(
         string serviceType,
@@ -25,44 +23,36 @@ public class FeeCalculator
         string? biller,
         DateTime transactionDate)
     {
-        if (biller == _settings.PromotionalBiller &&
-            transactionDate.Date >= _settings.PromotionStartDate.Date &&
-            transactionDate.Date <= _settings.PromotionEndDate.Date)
-        {
+        if (IsInPromotion(biller, transactionDate))
             return 0m;
-        }
 
-        if (serviceType == "Electricity" || serviceType == "Water")
-        {
-            return RoundFee(_settings.ElectricityWaterFixedFee);
-        }
+        var strategy = ChooseStrategy(serviceType);
 
-        if (serviceType == "MobileTopUp")
-        {
-            decimal fee = amount * _settings.MobileTopUpPercentage;
-
-            return RoundFee(
-                Math.Max(fee, _settings.MobileTopUpMinimumFee));
-        }
-
-        if (serviceType == "Internet")
-        {
-            return RoundFee(
-                amount <= _settings.InternetThreshold
-                    ? _settings.InternetFeeAtOrBelowThreshold
-                    : _settings.InternetFeeAboveThreshold);
-        }
-
-        return 0m;
+        return strategy is null ? 0m : RoundFee(strategy.Calculate(amount));
     }
 
     public decimal CalculateAgentCommission(decimal serviceFee)
+        => RoundFee(serviceFee * _settings.AgentCommissionPercentage);
+
+    private IFeeStrategy? ChooseStrategy(string serviceType) => serviceType switch
     {
-        return RoundFee(serviceFee * _settings.AgentCommissionPercentage);
-    }
+        "Electricity" or "Water" => new FixedFeeStrategy(_settings.ElectricityWaterFixedFee),
+        "MobileTopUp" => new PercentageFeeStrategy(
+            _settings.MobileTopUpPercentage,
+            _settings.MobileTopUpMinimumFee),
+        "Internet" => new TieredFeeStrategy(
+            _settings.InternetThreshold,
+            _settings.InternetFeeAtOrBelowThreshold,
+            _settings.InternetFeeAboveThreshold),
+        _ => null
+    };
+
+    private bool IsInPromotion(string? biller, DateTime transactionDate)
+        => !string.IsNullOrEmpty(biller)
+           && biller == _settings.PromotionalBiller
+           && transactionDate.Date >= _settings.PromotionStartDate.Date
+           && transactionDate.Date <= _settings.PromotionEndDate.Date;
 
     private static decimal RoundFee(decimal fee)
-    {
-        return Math.Round(fee, 2, MidpointRounding.AwayFromZero);
-    }
+        => Math.Round(fee, 2, MidpointRounding.AwayFromZero);
 }
