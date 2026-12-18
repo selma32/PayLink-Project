@@ -18,10 +18,12 @@ commission row is saved, and one audit record is written. Calling it twice pays 
 unknown payments, payments without an agent and zero-fee payments earn nothing.
 
 ## 3. Reconciliation (hard case 7)
-The reconciliation reads a settlement file from a biller and compares it with our payments. It records four kinds
-of difference: an entry we do not know, a completed payment missing from the file, an amount that does not match,
-and a payment we failed that the biller settled. It records the difference and never changes a payment. Every
-feature was built test first; the history shows RED then GREEN for each one.
+The reconciliation reads a settlement file from a biller and compares it with our payments. It records six
+kinds of difference: an entry we do not know, a completed payment missing from the file, an amount that does
+not match, a payment we failed, refunded or rejected that the biller settled, an Unknown payment that the biller
+settled, and an Unknown payment missing from the file. It records the difference and never changes a payment:
+an Unknown payment is resolved by support or by the re-query scheduler through the payment state machine.
+ Every feature was built test first; the history shows RED then GREEN for each one.
 [TO FILL: how it is started (endpoint or job) once it is connected]
 
 ## 4. Notifications

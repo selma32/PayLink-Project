@@ -170,7 +170,7 @@ public class ReconciliationServiceTests
         Assert.Equal(PaymentState.Failed, payment.Status);
     }
 
-        [Fact]
+    [Fact]
     public void Compare_WhenUnknownPaymentExistsInSettlementFile_FlagsItAndKeepsItUnknown()
     {
         var fileId = Guid.NewGuid();
@@ -273,7 +273,7 @@ public class ReconciliationServiceTests
         Assert.Equal(DifferenceType.FailedButSettled, difference.DifferenceType);
         Assert.Equal(status, payment.Status);
     }
-   
+
 
 
 
