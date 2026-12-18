@@ -53,11 +53,16 @@ src/PayLink.Api/        the API, one folder per module
   Integrations/         biller adapters and factory
   Fees/                 fee strategies, agent commission, admin-editable settings
   Fraud/                chain of fraud checks
+  Payments/             payment state machine, orchestration, re-query scheduler
+  Events/               in-process event bus and consumer for post-payment work
+  Notifications/        templates, SMS and push senders, retry service
   Reconciliation/       settlement file parsing and daily reconciliation
   Data/                 DbContext, migrations, audit log
-src/MockElectroCo/      mock biller for local runs and tests
+src/MockElectroCo/      mock electricity biller for local runs and tests
+src/MockAquaCo/         mock water biller (SOAP/XML) for local runs and tests
+src/MockTopUpNet/       mock mobile top-up biller (async callback) for local runs and tests
 tests/PayLink.Tests/    unit and integration tests
-docs/                   design diagrams, architecture decisions (docs/adr), prompt log
+docs/                   design diagrams, architecture decisions (docs/adr), prompt log, pattern notes, report
 ```
 
 ## How we work

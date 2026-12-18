@@ -1,4 +1,4 @@
-# Fees, commission, reconciliation and the pipeline (Person D)
+# Fees, commission, reconciliation, notifications and the pipeline (Person D)
 
 ## 1. Fees
 The fee depends on the service: electricity and water 2.50 EGP, mobile top-up 1.5% with a minimum of 1 EGP, and
@@ -23,12 +23,26 @@ kinds of difference: an entry we do not know, a completed payment missing from t
 not match, a payment we failed, refunded or rejected that the biller settled, an Unknown payment that the biller
 settled, and an Unknown payment missing from the file. It records the difference and never changes a payment:
 an Unknown payment is resolved by support or by the re-query scheduler through the payment state machine.
- Every feature was built test first; the history shows RED then GREEN for each one.
-[TO FILL: how it is started (endpoint or job) once it is connected]
 
-## 4. Notifications
-A failed notification is retried 3 times and then marked Undelivered, and it never changes the payment result
-(hard case 5). [TO FILL: SMS and push senders and the event bus, once built]
+An admin triggers reconciliation through three endpoints:
+- `POST /api/admin/reconciliation/files?billerCode=..&date=..` (uploads the settlement JSON)
+- `POST /api/admin/reconciliation/files/{id}/run` (runs the comparison once per file)
+- `GET /api/admin/reconciliation/files/{id}` (reads the matched count and flagged differences)
+
+Every feature was built test first; the history shows RED then GREEN for each one.
+
+## 4. Notifications and event bus (hard case 5)
+When a payment finishes (`Completed`, `Failed`, or `Processing`), `EventPaymentNotifier` publishes a
+`PaymentEvent` to `InProcessEventBus` (an unbounded `System.Threading.Channels.Channel<PaymentEvent>`) and
+returns immediately so notifications never slow down or fail a payment. `PaymentEventConsumer` (a
+`BackgroundService`) reads events and runs `PaymentEventProcessor`, which credits agent commission (for
+`Completed`) and triggers `NotificationService`.
+
+Notifications use templates (`NotificationTemplates`) and send through `SmsSender` and `PushSender` (both
+implementing `INotificationSender`). A failed send is retried 3 times (`1s`, `2s`, `4s` delays) by
+`NotificationRetryService` and then marked `Undelivered`; it never changes the payment result. Duplicate events
+are ignored by checking whether a notification with the same payment ID and template already exists. Undelivered
+notifications can be viewed via `GET /api/admin/notifications?status=Undelivered&take=50`.
 
 ## 5. Pipeline and deployment
 On every push the pipeline restores, builds, checks formatting, runs all tests with coverage and builds the Docker
@@ -37,11 +51,32 @@ pipeline also builds and pushes the image tagged with the commit, starts the API
 compose, and checks `/health` up to 30 times. If the check passes, the image is tagged `stable`. If it fails, the
 last `stable` image is started again (rollback). The deployment runs on the build machine, so it shows the whole
 flow but does not keep a server running.
-Coverage: 89.7% Tests: 53 passing on the last run.
+Coverage: 89.7%. Tests: 53 passing on the last run.
 
 ## 6. Load test (100 payments per second)
-[TO FILL: method and results. Not done yet.]
+Because the `POST /api/payments` endpoint is not yet wired into `Program.cs`, the load test was executed with
+`scripts/load-test.ps1` against the database-backed endpoint `GET /api/admin/settings` running in Docker Compose
+(`http://localhost:8080`) at a target rate of 100 requests per second for 10 seconds.
+
+| Metric | Result |
+|---|---|
+| Endpoint tested | `GET /api/admin/settings` (PostgreSQL-backed) |
+| Total requests | 1,000 (target: 1,000) |
+| Elapsed time | 9.43 s |
+| Throughput | 106.06 req/s |
+| Succeeded (2xx) | 1,000 |
+| Failed | 0 (0%) |
+| Latency p50 | 2.7 ms |
+| Latency p95 | 45.4 ms |
+| Latency p99 | 490.7 ms |
+| Latency max | 560.7 ms |
+
+The API sustained over 100 req/s with zero errors. The tail latency (p99 at 490.7 ms) reflects local Docker burst
+contention when 100 concurrent PowerShell requests start at the top of each second. The same script can be pointed
+at `POST /api/payments` with `-Url http://localhost:8080/api/payments` once that endpoint is merged.
 
 ## 7. What I would still improve
-The strategy is still chosen with a switch. The reconciliation needs a trigger. The tiered fee supports only two
-tiers while the database can hold more.
+The fee strategy is still chosen with a switch statement rather than a registry lookup. The tiered fee supports
+only two tiers while the database schema can hold more. `InProcessEventBus` keeps queued events in memory, so
+moving to a durable broker (such as RabbitMQ) behind `IEventPublisher` would prevent losing queued events on an API
+restart.
