@@ -27,10 +27,9 @@ public class PaymentOrchestrator(
     IPaymentNotifier notifier,
     TimeProvider clock)
 {
-    private static readonly TimeSpan FirstRequeryDelay =
-        TimeSpan.FromMinutes(1);
+    // Defines the maximum time to wait for the initial biller response.
     private static readonly TimeSpan BillerTimeout =
-    TimeSpan.FromSeconds(10);
+        TimeSpan.FromSeconds(10);
 
     public async Task<Payment> PayAsync(PaymentRequest request)
     {
@@ -39,7 +38,7 @@ public class PaymentOrchestrator(
         if (service is null || !service.IsActive)
             throw new ServiceUnavailableException();
 
-        // Check idempotency
+        // Check idempotency.
         var repeated = repository.FindByKey(
             request.CustomerId,
             request.IdempotencyKey) is not null;
@@ -53,7 +52,7 @@ public class PaymentOrchestrator(
         if (repeated)
             return payment;
 
-        // Fraud checks
+        // Fraud checks.
         var fraudContext = await fraudContexts.GetAsync(
             payment.CustomerId,
             payment.BillAmount);
@@ -63,7 +62,7 @@ public class PaymentOrchestrator(
         if (!fraud.Passed)
             return Reject(payment, "FRAUD_REJECTED", fraud.Reason!);
 
-        // Wallet hold
+        // Wallet hold.
         var walletId = await wallet.GetCustomerWalletIdAsync(
             payment.CustomerId);
 
@@ -80,12 +79,12 @@ public class PaymentOrchestrator(
                 "Insufficient funds");
         }
 
-        // Payment state transitions
+        // Payment state transitions.
         Move(payment, PaymentState.FundsHeld, "FUNDS_HELD");
 
         Move(payment, PaymentState.SentToBiller, "SENT_TO_BILLER");
 
-        // Call biller
+        // Call biller.
         var result = await CallBillerAsync(
             service,
             payment,
@@ -100,10 +99,11 @@ public class PaymentOrchestrator(
         return payment;
     }
 
+    // Calls the biller and handles timeout or communication errors.
     private async Task<BillerResult> CallBillerAsync(
-    ServiceInfo service,
-    Payment payment,
-    string billReference)
+        ServiceInfo service,
+        Payment payment,
+        string billReference)
     {
         using var timeoutCts = new CancellationTokenSource();
 
@@ -134,6 +134,7 @@ public class PaymentOrchestrator(
         }
     }
 
+    // Applies the initial biller response to the payment.
     private async Task ApplyResultAsync(
         ServiceInfo service,
         Payment payment,
@@ -161,9 +162,8 @@ public class PaymentOrchestrator(
 
             case BillerOutcome.Timeout:
 
-                payment.NextRequeryAt =
-                    clock.GetUtcNow().UtcDateTime + FirstRequeryDelay;
-
+                // Mark the payment as Unknown when the biller does not respond.
+                // The scheduler will determine when the next re-query should happen.
                 Move(
                     payment,
                     PaymentState.Unknown,
@@ -207,6 +207,38 @@ public class PaymentOrchestrator(
         }
     }
 
+    // Handles the result of a re-query using the existing payment result logic.
+    public async Task<bool> ApplyRequeryResultAsync(
+        ServiceInfo service,
+        Payment payment,
+        BillerResult result)
+    {
+        // Only confirmed success or refusal are final outcomes.
+        if (result.Outcome != BillerOutcome.Success &&
+            result.Outcome != BillerOutcome.Refused)
+        {
+            return false;
+        }
+
+        var walletId = await wallet.GetCustomerWalletIdAsync(
+            payment.CustomerId);
+
+        // Reuse the existing success and refusal handling.
+        await ApplyResultAsync(
+            service,
+            payment,
+            walletId,
+            result);
+
+        // No more re-query is needed after a final outcome.
+        payment.NextRequeryAt = null;
+
+        repository.Update(payment);
+
+        return true;
+    }
+
+    // Rejects a payment before sending it to the biller.
     private Payment Reject(
         Payment payment,
         string eventName,
@@ -220,6 +252,7 @@ public class PaymentOrchestrator(
         return payment;
     }
 
+    // Changes the payment state and persists the update.
     private void Move(
         Payment payment,
         PaymentState to,

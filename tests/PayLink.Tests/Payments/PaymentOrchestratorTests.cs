@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using PayLink.Api.Accounts;
 using PayLink.Api.Fees;
 using PayLink.Api.Fraud;
@@ -7,8 +9,10 @@ using Xunit;
 
 namespace PayLink.Tests.Payments;
 
+// Tests the payment orchestration flow and re-query scheduler.
 public class PaymentOrchestratorTests
 {
+    // Provides service information to the payment orchestrator.
     private sealed class FakeCatalog(ServiceInfo service) : IServiceLookup
     {
         public Task<ServiceInfo?> FindAsync(
@@ -17,6 +21,7 @@ public class PaymentOrchestratorTests
             => Task.FromResult<ServiceInfo?>(service);
     }
 
+    // Provides fraud-related customer information for tests.
     private sealed class FakeFraudContextProvider : IFraudContextProvider
     {
         public bool IsBlocked { get; set; }
@@ -34,6 +39,7 @@ public class PaymentOrchestratorTests
         }
     }
 
+    // Simulates a fraud rule that either accepts or rejects a payment.
     private sealed class TestFraudHandler(bool reject) : FraudHandler
     {
         protected override FraudResult Check(FraudContext context)
@@ -44,6 +50,38 @@ public class PaymentOrchestratorTests
         }
     }
 
+    // Simulates a biller adapter during re-query tests.
+    private sealed class FakeRequeryAdapter : IBillerAdapter
+    {
+        public string BillerCode => "ELECTROCO";
+
+        public int RequeryCalls { get; private set; }
+
+        public Task<BillerResult> InquireAsync(
+            string accountNumber,
+            CancellationToken ct = default)
+            => throw new NotImplementedException();
+
+        public Task<BillerResult> PayAsync(
+            string paymentReference,
+            string accountNumber,
+            decimal amount,
+            CancellationToken ct = default)
+            => throw new NotImplementedException();
+
+        // Returns a successful result whenever the scheduler re-queries.
+        public Task<BillerResult> RequeryAsync(
+            string paymentReference,
+            CancellationToken ct = default)
+        {
+            RequeryCalls++;
+
+            return Task.FromResult(
+                new BillerResult(BillerOutcome.Success));
+        }
+    }
+
+    // Simulates wallet operations and tracks their calls.
     private sealed class FakeWallet : IWalletService
     {
         public HoldResult HoldResult { get; set; } = HoldResult.Held;
@@ -51,13 +89,14 @@ public class PaymentOrchestratorTests
         public int HoldCalls;
         public int ChargeCalls;
         public int ReleaseCalls;
-        public decimal LastReleaseAmount;
 
+        public decimal LastReleaseAmount;
         public decimal LastHoldAmount;
 
         public Task<Guid> GetCustomerWalletIdAsync(Guid customerId)
             => Task.FromResult(Guid.NewGuid());
 
+        // Simulates holding money before calling the biller.
         public Task<HoldResult> HoldAsync(
             Guid walletId,
             Guid paymentId,
@@ -69,6 +108,7 @@ public class PaymentOrchestratorTests
             return Task.FromResult(HoldResult);
         }
 
+        // Simulates charging the held amount after biller confirmation.
         public Task ChargeAsync(
             Guid paymentId,
             Guid walletId,
@@ -80,6 +120,7 @@ public class PaymentOrchestratorTests
             return Task.CompletedTask;
         }
 
+        // Simulates releasing the hold after a refused payment.
         public Task ReleaseAsync(
             Guid paymentId,
             Guid walletId,
@@ -91,6 +132,7 @@ public class PaymentOrchestratorTests
         }
     }
 
+    // Simulates the biller payment operation.
     private sealed class FakeBiller : IBillerPayer
     {
         public BillerResult Result { get; set; } =
@@ -100,7 +142,9 @@ public class PaymentOrchestratorTests
 
         public int Calls { get; set; }
         public bool Throw { get; set; }
+
         public TimeSpan Delay { get; set; } = TimeSpan.Zero;
+
         public async Task<BillerResult> PayAsync(
             string billerCode,
             string paymentReference,
@@ -116,11 +160,11 @@ public class PaymentOrchestratorTests
             if (Delay > TimeSpan.Zero)
                 await Task.Delay(Delay, cancellationToken);
 
-
             return Result;
         }
     }
 
+    // Tracks payment notifications sent by the orchestrator.
     private sealed class FakeNotifier : IPaymentNotifier
     {
         public int Completed;
@@ -138,6 +182,7 @@ public class PaymentOrchestratorTests
             => Processing++;
     }
 
+    // Creates the shared dependencies used by payment tests.
     private sealed class Harness
     {
         public InMemoryPaymentRepository Repository { get; } = new();
@@ -154,11 +199,15 @@ public class PaymentOrchestratorTests
 
         public Guid ServiceId { get; } = Guid.NewGuid();
 
+        // Keeps service information available to both the orchestrator and scheduler.
+        public ServiceInfo Service { get; }
+
         public PaymentOrchestrator Orchestrator { get; }
 
         public Harness()
         {
-            var service = new ServiceInfo(
+            // Creates the service information shared by the tests.
+            Service = new ServiceInfo(
                 ServiceId,
                 Guid.NewGuid(),
                 "ELECTROCO",
@@ -168,7 +217,7 @@ public class PaymentOrchestratorTests
             Orchestrator = new PaymentOrchestrator(
                 new PaymentService(Repository),
                 Repository,
-                new FakeCatalog(service),
+                new FakeCatalog(Service),
                 new FeeCalculator(),
                 Fraud,
                 new TestFraudHandler(false),
@@ -178,6 +227,7 @@ public class PaymentOrchestratorTests
                 TimeProvider.System);
         }
 
+        // Creates a standard payment request for the tests.
         public PaymentRequest Request(string key = "K1")
         {
             return new PaymentRequest(
@@ -212,7 +262,7 @@ public class PaymentOrchestratorTests
 
         h.Fraud.IsBlocked = true;
 
-        // Use a rejecting fraud rule.
+        // Uses a rejecting fraud rule for this test.
         var service = new ServiceInfo(
             h.ServiceId,
             Guid.NewGuid(),
@@ -266,7 +316,10 @@ public class PaymentOrchestratorTests
         Assert.Equal(PaymentState.Unknown, payment.Status);
         Assert.Equal(0, h.Wallet.ChargeCalls);
         Assert.Equal(0, h.Wallet.ReleaseCalls);
-        Assert.NotNull(payment.NextRequeryAt);
+
+        // The scheduler is responsible for setting the next re-query time.
+        Assert.Null(payment.NextRequeryAt);
+
         Assert.Equal(1, h.Notifier.Processing);
     }
 
@@ -316,7 +369,7 @@ public class PaymentOrchestratorTests
         Assert.Equal(1, h.Biller.Calls);
     }
 
-    //Task 5 tests
+    // Task 5: Tests refused payment handling and hold release.
     [Fact]
     public async Task Refused_payment_releases_hold_and_becomes_refunded()
     {
@@ -330,20 +383,23 @@ public class PaymentOrchestratorTests
 
         Assert.Equal(PaymentState.Refunded, payment.Status);
         Assert.Equal("Invalid bill reference", payment.FailureReason);
+
         Assert.Equal(1, h.Wallet.HoldCalls);
         Assert.Equal(1, h.Wallet.ReleaseCalls);
         Assert.Equal(payment.TotalAmount, h.Wallet.LastReleaseAmount);
         Assert.Equal(0, h.Wallet.ChargeCalls);
-        Assert.Single(h.Notifier.FailedReasons);
 
+        Assert.Single(h.Notifier.FailedReasons);
         Assert.Equal("Invalid bill reference", h.Notifier.FailedReasons[0]);
 
         Assert.Equal(
-            new[] {
-            PaymentState.FundsHeld,
-            PaymentState.SentToBiller,
-            PaymentState.Failed,
-            PaymentState.Refunded },
+            new[]
+            {
+                PaymentState.FundsHeld,
+                PaymentState.SentToBiller,
+                PaymentState.Failed,
+                PaymentState.Refunded
+            },
             payment.History.Select(x => x.ToStatus));
     }
 
@@ -367,14 +423,93 @@ public class PaymentOrchestratorTests
         Assert.Equal(0, harness.Wallet.ReleaseCalls);
         Assert.Equal(0, harness.Wallet.ChargeCalls);
 
-        Assert.NotNull(payment.NextRequeryAt);
-
-        Assert.Equal(
-            DateTime.UtcNow.AddMinutes(1).Minute,
-            payment.NextRequeryAt.Value.Minute);
+        // The orchestrator marks the payment Unknown.
+        // The scheduler schedules the first re-query after one minute.
+        Assert.Null(payment.NextRequeryAt);
 
         Assert.Equal(1, harness.Notifier.Processing);
     }
 
+    // Task 6: Tests that the scheduler re-queries an Unknown payment.
+    [Fact]
+    public async Task Scheduler_RequeriesUnknownPayment_AndCompletesItOnSuccess()
+    {
+        // Arrange
+        var h = new Harness();
 
+        var payment = new Payment
+        {
+            Reference = "PAY-001",
+            CustomerId = h.CustomerId,
+            ServiceId = h.ServiceId,
+            IdempotencyKey = "requery-key",
+            RequestHash = "test-hash",
+            BillAmount = 100m,
+            FeeAmount = 2.50m,
+            TotalAmount = 102.50m,
+            Status = PaymentState.Unknown,
+            RequeryCount = 1,
+            NextRequeryAt = DateTime.UtcNow.AddMinutes(-1),
+            BillerPaymentRef = "BILLER-REF"
+        };
+
+        h.Repository.Add(payment);
+
+        var adapter = new FakeRequeryAdapter();
+
+        // Registers the dependencies required by the scheduler.
+        var services = new ServiceCollection();
+
+        services.AddLogging();
+
+        services.AddScoped<IPaymentRepository>(_ => h.Repository);
+
+        services.AddScoped<IServiceLookup>(
+            _ => new FakeCatalog(h.Service));
+
+        services.AddScoped<PaymentOrchestrator>(
+            _ => h.Orchestrator);
+
+        services.AddSingleton<IBillerAdapter>(adapter);
+
+        using var provider = services.BuildServiceProvider();
+
+        var scheduler = new PaymentRequeryScheduler(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            provider.GetRequiredService<ILogger<PaymentRequeryScheduler>>());
+
+        // Act
+        await scheduler.StartAsync(CancellationToken.None);
+
+        try
+        {
+            // Wait until the scheduler processes the payment.
+            var timeout = DateTime.UtcNow.AddSeconds(5);
+
+            while (payment.Status == PaymentState.Unknown &&
+                   DateTime.UtcNow < timeout)
+            {
+                await Task.Delay(50);
+            }
+        }
+        finally
+        {
+            // Stops the background scheduler after the test.
+            using var stopTimeout =
+                new CancellationTokenSource(TimeSpan.FromSeconds(3));
+
+            await scheduler.StopAsync(stopTimeout.Token);
+        }
+
+        // Assert
+        Assert.Equal(1, adapter.RequeryCalls);
+        Assert.Equal(PaymentState.Completed, payment.Status);
+
+        Assert.Equal(1, h.Wallet.ChargeCalls);
+        Assert.Equal(0, h.Wallet.ReleaseCalls);
+
+        Assert.Equal(1, h.Notifier.Completed);
+
+        Assert.Null(payment.NextRequeryAt);
+    }
 }
