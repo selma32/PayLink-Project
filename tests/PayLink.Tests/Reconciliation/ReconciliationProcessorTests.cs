@@ -70,4 +70,56 @@ public class ReconciliationProcessorTests : IAsyncLifetime
         Assert.Equal(0, processedFile.MatchedCount);
         Assert.Equal(0, processedFile.DifferenceCount);
     }
+    [Fact]
+    public async Task ProcessAsync_WhenEntryHasNoMatchingPayment_SavesUnknownEntryDifference()
+    {
+        // Arrange
+        var biller = new Biller
+        {
+            Id = Guid.NewGuid(),
+            Code = "TEST",
+            Name = "Test Biller"
+        };
+
+        var settlementFile = new SettlementFile
+        {
+            Id = Guid.NewGuid(),
+            BillerId = biller.Id,
+            SettlementDate = new DateOnly(2026, 12, 17),
+            FileName = "settlement.json"
+        };
+
+        var entry = new SettlementEntry
+        {
+            Id = Guid.NewGuid(),
+            SettlementFileId = settlementFile.Id,
+            PaymentReference = "UNKNOWN-REF-123",
+            Amount = 100m,
+            PaidAt = new DateTime(2026, 12, 17, 10, 0, 0, DateTimeKind.Utc)
+        };
+
+        _db.Billers.Add(biller);
+        _db.SettlementFiles.Add(settlementFile);
+        _db.SettlementEntries.Add(entry);
+
+        await _db.SaveChangesAsync();
+
+        var service = new ReconciliationService();
+        var processor = new ReconciliationProcessor(_db, service);
+
+        // Act
+        await processor.ProcessAsync(settlementFile.Id);
+
+        // Assert
+        var difference = await _db.ReconciliationDifferences
+            .SingleAsync();
+
+        var processedFile = await _db.SettlementFiles
+            .FirstAsync(x => x.Id == settlementFile.Id);
+
+        Assert.Equal(DifferenceType.UnknownEntry, difference.DifferenceType);
+        Assert.Null(difference.PaymentId);
+        Assert.Equal(entry.Id, difference.SettlementEntryId);
+        Assert.Equal(1, processedFile.DifferenceCount);
+    }
 }
