@@ -47,6 +47,18 @@ public class ReconciliationService
                 continue;
             }
 
+            // PayLink says the payment is Unknown,
+            // but the biller confirms that it was paid.
+            if (matchingPayment.Status == PaymentState.Unknown &&
+                entry.Amount == matchingPayment.BillAmount &&
+                PaymentStateMachine.CanTransition(
+                    matchingPayment.Status,
+                    PaymentState.Completed))
+            {
+                matchingPayment.Status = PaymentState.Completed;
+            }
+
+
             // The biller settlement amount should match BillAmount,
             // not TotalAmount (which includes PayLink fees).
             if (entry.Amount != matchingPayment.BillAmount)
@@ -63,6 +75,19 @@ public class ReconciliationService
         var entryReferences = fileEntries
             .Select(entry => entry.PaymentReference)
             .ToHashSet();
+        // Resolve Unknown payments missing from the settlement file.
+        foreach (var payment in paymentList)
+        {
+            if (payment.Status == PaymentState.Unknown &&
+                !entryReferences.Contains(payment.Reference) &&
+                PaymentStateMachine.CanTransition(
+                    payment.Status,
+                    PaymentState.Failed))
+            {
+                payment.Status = PaymentState.Failed;
+            }
+        }
+
 
         foreach (var payment in paymentList)
         {

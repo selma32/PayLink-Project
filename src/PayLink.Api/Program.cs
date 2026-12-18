@@ -3,6 +3,9 @@ using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 using PayLink.Api.Data;
 using PayLink.Api.Accounts;
+using PayLink.Api.Reconciliation;
+
+
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddValidation();
@@ -11,6 +14,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddScoped<AuditWriter>();
 builder.Services.AddScoped<IWalletService, WalletService>();
+builder.Services.AddScoped<ReconciliationService>();
+builder.Services.AddScoped<ReconciliationProcessor>();
 
 builder.Services.Configure<FeeSettings>(
     builder.Configuration.GetSection("Fees"));

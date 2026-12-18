@@ -158,14 +158,86 @@ public class ReconciliationServiceTests
             new List<Payment> { payment },
             new List<SettlementEntry> { entry });
 
-        // Assert
+        /// Assert
         var difference = Assert.Single(differences);
 
         Assert.Equal(DifferenceType.FailedButSettled, difference.DifferenceType);
         Assert.Equal(payment.Id, difference.PaymentId);
         Assert.Equal(entry.Id, difference.SettlementEntryId);
         Assert.Equal(fileId, difference.SettlementFileId);
+
+        // Verify that reconciliation does not change the failed payment status.
+        Assert.Equal(PaymentState.Failed, payment.Status);
     }
+
+    [Fact]
+    public void Compare_WhenUnknownPaymentExistsInSettlementFile_MarksPaymentAsCompleted()
+    {
+        // Arrange
+        var fileId = Guid.NewGuid();
+
+        var payment = new Payment
+        {
+            Reference = "P-789",
+            CustomerId = Guid.NewGuid(),
+            ServiceId = Guid.NewGuid(),
+            BillAmount = 100m,
+            IdempotencyKey = "key-789",
+            RequestHash = "hash-789",
+            Status = PaymentState.Unknown
+        };
+
+        var entry = new SettlementEntry
+        {
+            Id = Guid.NewGuid(),
+            SettlementFileId = fileId,
+            PaymentReference = "P-789",
+            Amount = 100m,
+            PaidAt = DateTime.UtcNow
+        };
+
+        var service = new ReconciliationService();
+
+        // Act
+        service.Compare(
+            fileId,
+            new List<Payment> { payment },
+            new List<SettlementEntry> { entry });
+
+        // Assert
+        Assert.Equal(PaymentState.Completed, payment.Status);
+    }
+
+    [Fact]
+    public void Compare_WhenUnknownPaymentIsMissingFromSettlementFile_MarksPaymentAsFailed()
+    {
+        // Arrange
+        var fileId = Guid.NewGuid();
+
+        var payment = new Payment
+        {
+            Reference = "P-999",
+            CustomerId = Guid.NewGuid(),
+            ServiceId = Guid.NewGuid(),
+            BillAmount = 100m,
+            IdempotencyKey = "key-999",
+            RequestHash = "hash-999",
+            Status = PaymentState.Unknown
+        };
+
+        var service = new ReconciliationService();
+
+        // Act
+        service.Compare(
+            fileId,
+            new List<Payment> { payment },
+            new List<SettlementEntry>());
+
+        // Assert
+        Assert.Equal(PaymentState.Failed, payment.Status);
+    }
+
+
 
 
 }

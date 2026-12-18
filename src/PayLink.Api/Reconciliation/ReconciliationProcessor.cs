@@ -28,6 +28,10 @@ public class ReconciliationProcessor
             throw new InvalidOperationException(
                 "Settlement file was not found.");
         }
+        if (settlementFile.ReconciledAt != null)
+        {
+            return;
+        }
 
         // 2. Get the Cairo timezone and calculate the settlement day in UTC.
         var cairoTimeZone = TimeZoneInfo.FindSystemTimeZoneById(
@@ -74,11 +78,15 @@ public class ReconciliationProcessor
         _db.ReconciliationDifferences.AddRange(differences);
 
         // 7. Calculate matched entries.
+        var matchedPayments = payments
+        .Where(payment =>
+            payment.Status == PayLink.Api.Payments.PaymentState.Completed)
+        .Select(payment => (payment.Reference, payment.BillAmount))
+        .ToHashSet();
+
         settlementFile.MatchedCount = entries.Count(entry =>
-            payments.Any(payment =>
-                payment.Reference == entry.PaymentReference &&
-                payment.Status == PayLink.Api.Payments.PaymentState.Completed &&
-                payment.BillAmount == entry.Amount));
+            matchedPayments.Contains(
+                (entry.PaymentReference, entry.Amount)));
 
         settlementFile.DifferenceCount = differences.Count;
         settlementFile.ReconciledAt = DateTime.UtcNow;
