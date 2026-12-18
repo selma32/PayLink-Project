@@ -25,6 +25,7 @@ Stop and remove everything: `docker compose down -v`
 ## Run the tests
 
 You need the .NET 10 SDK and Docker running (the integration tests start a PostgreSQL container).
+Start the local database first: `docker compose up -d db` (one test uses it directly).
 
 ```bash
 dotnet test PayLink.slnx
@@ -38,6 +39,7 @@ dotnet test PayLink.slnx
 | Biller catalog (customer) | `GET /api/billers`, `GET /api/billers/services/{id}` |
 | Biller catalog (admin) | `POST/PUT/PATCH /api/admin/billers/...` |
 | Fees and limits (admin) | `GET /api/admin/settings`, `PUT /api/admin/settings/{key}` |
+| Reconciliation (admin) | `POST /api/admin/reconciliation/files?billerCode=..&date=..` (body: settlement JSON), `POST .../files/{id}/run`, `GET .../files/{id}` |
 
 Admin calls read the acting admin from the `X-Admin-Id` header until real authentication is merged.
 
