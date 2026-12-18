@@ -24,6 +24,7 @@ builder.Services.AddScoped<BillerAdapterFactory>();
 builder.Services.AddScoped<PaymentSearchService>();
 builder.Services.AddScoped<IRegistrationService, RegistrationService>();
 builder.Services.AddScoped<IWalletQueryService, WalletQueryService>();
+builder.Services.AddScoped<IVerificationService, VerificationService>();
 
 //ElectroCo
 builder.Services.AddHttpClient<ElectroCoClient>(client =>
@@ -248,6 +249,60 @@ app.MapGet("/api/customers/{customerId:guid}/transactions",
         l.PaymentReference,
         l.Status
     }));
+});
+
+static IResult ToResult(VerificationException ex) => ex.Kind switch
+{
+    VerificationError.NotFound => Results.NotFound(new { error = ex.Message }),
+    VerificationError.Forbidden => Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden),
+    VerificationError.AlreadyVerified or VerificationError.AlreadyReviewed => Results.Conflict(new { error = ex.Message }),
+    _ => Results.BadRequest(new { error = ex.Message })
+};
+
+static object Describe(VerificationRequestInfo i) => new
+{
+    requestId = i.RequestId,
+    status = i.Status.ToString(),
+    reason = i.Reason,
+    requestedAt = i.RequestedAt,
+    reviewedAt = i.ReviewedAt
+};
+
+// the customer asks to be verified
+app.MapPost("/api/customers/{customerId:guid}/verification-requests",
+    async (Guid customerId, HttpRequest http, IVerificationService verification) =>
+{
+    if (!TryGetCaller(http, out var caller)) return Results.StatusCode(StatusCodes.Status401Unauthorized);
+    if (caller != customerId) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try { return Results.Ok(Describe(await verification.RequestAsync(customerId))); }
+    catch (VerificationException ex) { return ToResult(ex); }
+});
+
+// the customer reads the answer (and the reason if it was rejected)
+app.MapGet("/api/customers/{customerId:guid}/verification-requests/latest",
+    async (Guid customerId, HttpRequest http, IVerificationService verification) =>
+{
+    if (!TryGetCaller(http, out var caller)) return Results.StatusCode(StatusCodes.Status401Unauthorized);
+    if (caller != customerId) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var latest = await verification.GetLatestAsync(customerId);
+    return latest is null ? Results.NotFound(new { error = "No request yet." }) : Results.Ok(Describe(latest));
+});
+
+// the admin approves or rejects
+app.MapPost("/api/verification-requests/{requestId:guid}/approve",
+    async (Guid requestId, ReviewBody body, HttpRequest http, IVerificationService verification) =>
+{
+    if (!TryGetCaller(http, out var admin)) return Results.StatusCode(StatusCodes.Status401Unauthorized);
+    try { await verification.ApproveAsync(requestId, admin, body.Reason ?? ""); return Results.Ok(new { requestId, status = "Approved" }); }
+    catch (VerificationException ex) { return ToResult(ex); }
+});
+
+app.MapPost("/api/verification-requests/{requestId:guid}/reject",
+    async (Guid requestId, ReviewBody body, HttpRequest http, IVerificationService verification) =>
+{
+    if (!TryGetCaller(http, out var admin)) return Results.StatusCode(StatusCodes.Status401Unauthorized);
+    try { await verification.RejectAsync(requestId, admin, body.Reason ?? ""); return Results.Ok(new { requestId, status = "Rejected" }); }
+    catch (VerificationException ex) { return ToResult(ex); }
 });
 app.Run();
 
