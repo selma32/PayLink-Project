@@ -1,3 +1,4 @@
+
 namespace PayLink.Api.Integrations;
 
 public class ElectroCoAdapter(ElectroCoClient client) : IBillerAdapter
