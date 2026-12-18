@@ -20,7 +20,22 @@ public class PaymentOrchestratorTests
             CancellationToken ct = default)
             => Task.FromResult<ServiceInfo?>(service);
     }
+    // Provides multiple services for resilience tests.
+    private sealed class MultiFakeCatalog(
+        IEnumerable<ServiceInfo> services) : IServiceLookup
+    {
+        private readonly Dictionary<Guid, ServiceInfo> _services =
+            services.ToDictionary(s => s.ServiceId);
 
+        public Task<ServiceInfo?> FindAsync(
+            Guid serviceId,
+            CancellationToken ct = default)
+        {
+            _services.TryGetValue(serviceId, out var service);
+
+            return Task.FromResult(service);
+        }
+    }
     // Provides fraud-related customer information for tests.
     private sealed class FakeFraudContextProvider : IFraudContextProvider
     {
@@ -161,6 +176,28 @@ public class PaymentOrchestratorTests
                 await Task.Delay(Delay, cancellationToken);
 
             return Result;
+        }
+    }
+
+    // Simulates multiple independent billers, including one unavailable biller.
+    private sealed class MultiFakeBiller : IBillerPayer
+    {
+        public List<string> CalledBillers { get; } = new();
+
+        public async Task<BillerResult> PayAsync(
+            string billerCode,
+            string paymentReference,
+            decimal amount,
+            string billReference,
+            CancellationToken cancellationToken = default)
+        {
+            CalledBillers.Add(billerCode);
+
+            // Simulates one biller being unavailable.
+            if (billerCode == "TOPUPNET")
+                throw new HttpRequestException("TopUpNet is unavailable");
+
+            return new BillerResult(BillerOutcome.Success);
         }
     }
 
@@ -549,5 +586,86 @@ public class PaymentOrchestratorTests
         Assert.Equal(1, h.Notifier.Completed);
 
         Assert.Null(payment.NextRequeryAt);
+    }
+
+    // Task 7: Verifies that one unavailable biller does not affect others.
+    [Fact]
+    public async Task One_biller_down_does_not_prevent_other_payments()
+    {
+        // Arrange
+        var repository = new InMemoryPaymentRepository();
+        var wallet = new FakeWallet();
+        var fraud = new FakeFraudContextProvider();
+        var notifier = new FakeNotifier();
+        var biller = new MultiFakeBiller();
+
+        var customerId = Guid.NewGuid();
+
+        var services = new[]
+        {
+        new ServiceInfo(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "ELECTROCO",
+            "Electricity",
+            true),
+
+        new ServiceInfo(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "TOPUPNET",
+            "Electricity",
+            true),
+
+        new ServiceInfo(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "NETCO",
+            "Electricity",
+            true)
+    };
+
+        var orchestrator = new PaymentOrchestrator(
+            new PaymentService(repository),
+            repository,
+            new MultiFakeCatalog(services),
+            new FeeCalculator(),
+            fraud,
+            new TestFraudHandler(false),
+            wallet,
+            biller,
+            notifier,
+            TimeProvider.System);
+
+        // Creates one payment request for each biller.
+        var requests = services.Select((service, index) =>
+            new PaymentRequest(
+                customerId,
+                service.ServiceId,
+                $"RESILIENCE-{index}",
+                100m,
+                $"BILL-{index}"));
+
+        // Act
+        var payments = await Task.WhenAll(
+            requests.Select(request => orchestrator.PayAsync(request)));
+
+        // Assert
+        Assert.Equal(PaymentState.Completed, payments[0].Status);
+        Assert.Equal(PaymentState.Unknown, payments[1].Status);
+        Assert.Equal(PaymentState.Completed, payments[2].Status);
+
+        // All three billers were called.
+        Assert.Equal(3, biller.CalledBillers.Count);
+
+        // Successful payments are charged.
+        Assert.Equal(2, wallet.ChargeCalls);
+
+        // The unavailable biller's hold is preserved.
+        Assert.Equal(0, wallet.ReleaseCalls);
+
+        // Two completed payments and one processing payment.
+        Assert.Equal(2, notifier.Completed);
+        Assert.Equal(1, notifier.Processing);
     }
 }
