@@ -26,12 +26,5 @@ services:
       db:
         condition: service_healthy
 
-  mock-aquaco:
-    build:
-      context: .
-      dockerfile: src/MockAquaCo/Dockerfile
-    ports:
-      - "5022:8080"
-
 volumes:
   db-data:
