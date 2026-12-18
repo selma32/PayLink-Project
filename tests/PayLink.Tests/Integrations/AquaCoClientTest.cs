@@ -27,7 +27,7 @@ public class AquaCoClientTest
         {
             Method = request.Method;
             Path = request.RequestUri!.PathAndQuery;
-            SentBody = request.Content is null? null : await request.Content.ReadAsStringAsync(ct);
+            SentBody = request.Content is null ? null : await request.Content.ReadAsStringAsync(ct);
 
             return new HttpResponseMessage(code)
             {

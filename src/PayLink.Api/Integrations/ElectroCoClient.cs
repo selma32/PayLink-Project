@@ -62,7 +62,7 @@ public class ElectroCoClient
 
             if (response.StatusCode == HttpStatusCode.NotFound)
                 return new BillerResult(BillerOutcome.Refused, Reason: "Payment not found at biller");
-                
+
             if (!response.IsSuccessStatusCode)
                 return new BillerResult(BillerOutcome.Timeout, Reason: $"HTTP {(int)response.StatusCode}");
 

@@ -36,7 +36,7 @@ public class ElectroCoClientTests
             };
         }
     }
-    
+
     private class ThrowingHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(

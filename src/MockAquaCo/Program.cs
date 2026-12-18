@@ -102,7 +102,7 @@ app.MapPost("/aquaco", async (HttpRequest req, int? delay, bool? fail) =>
 
                 if (paidAccounts.ContainsKey(account))
                     return Envelope(Result("PayBillResponse", "AQ-301", "Bill already paid"));
-                    
+
                 if (paidAmount > billAmount)
                     return Envelope(Result("PayBillResponse", "AQ-201", "Payment exceeds bill amount"));
 
