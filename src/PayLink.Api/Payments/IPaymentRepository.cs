@@ -17,5 +17,5 @@ public interface IPaymentRepository
         string reference,
         Guid customerId,
         CancellationToken cancellationToken = default);
-        
+
 }
