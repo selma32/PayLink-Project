@@ -40,29 +40,27 @@ public class ElectroCoClient
         try
         {
             var response = await _http.PostAsJsonAsync("/payments",
-                new ElectroCoPaymentRequest(paymentReference, meterNumber, amount), ct
-                );
+                new ElectroCoPaymentRequest(paymentReference, meterNumber, amount), ct);
 
             if ((int)response.StatusCode is >= 400 and < 500)
                 return new BillerResult(BillerOutcome.Refused, Reason: $"HTTP {(int)response.StatusCode}");
 
             if (!response.IsSuccessStatusCode)
-                return new BillerResult(BillerOutcome.Refused, Reason: $"HTTP {(int)response.StatusCode}");
+                return new BillerResult(BillerOutcome.Timeout, Reason: $"HTTP {(int)response.StatusCode}");
 
             var body = await response.Content.ReadFromJsonAsync<ElectroCoPaymentResponse>(cancellationToken: ct);
-
-            return new BillerResult(BillerOutcome.Success, amount, "EGP", body?.ReceiptId);
+            return MapStatus(body, amount);
         }
         catch (OperationCanceledException) { return new BillerResult(BillerOutcome.Timeout); }
         catch (HttpRequestException) { return new BillerResult(BillerOutcome.Failed); }
     }
     public async Task<BillerResult> RequeryAsync(string paymentReference, CancellationToken ct = default)
     {
-        try
+        try  
         {
             var response = await _http.GetAsync($"/payments/{Uri.EscapeDataString(paymentReference)}", ct);
             if (response.StatusCode == HttpStatusCode.NotFound)
-                return new BillerResult(BillerOutcome.Refused, Reason: "Payment not found at biller");
+                return new BillerResult(BillerOutcome.Refused, Reason: "Payment not found at biller");   
             if (!response.IsSuccessStatusCode)
                 return new BillerResult(BillerOutcome.Timeout, Reason: $"HTTP {(int)response.StatusCode}");
 
@@ -78,12 +76,12 @@ public class ElectroCoClient
     private record ElectroCoPaymentResponse(string ReceiptId, string Status);
 
     private static BillerResult MapStatus(ElectroCoPaymentResponse? body, decimal? amount) =>
-    body?.Status?.ToUpperInvariant() switch
-    {
-        "PAID" or "SUCCESS" => new BillerResult(BillerOutcome.Success, amount, "EGP", body.ReceiptId),
-        "REFUSED" or "FAILED" => new BillerResult(BillerOutcome.Refused, Reason: body.Status),
-        _ => new BillerResult(BillerOutcome.Timeout, Reason: "Unclear biller status") // unknown => stay Unknown
-    };
+        body?.Status?.ToUpperInvariant() switch
+        {
+            "PAID" or "SUCCESS" => new BillerResult(BillerOutcome.Success, amount, "EGP", body.ReceiptId),
+            "REFUSED" or "FAILED" => new BillerResult(BillerOutcome.Refused, Reason: body.Status),
+            _ => new BillerResult(BillerOutcome.Timeout, Reason: "Unclear biller status") // unknown => stay Unknown
+        };
 
 }
 

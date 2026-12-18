@@ -51,5 +51,5 @@ public class BillerAdapterFactoryTests
         Assert.Throws<NotSupportedException>(() => factory.GetAdapter(biller));
     }
 
-    
+
 }
