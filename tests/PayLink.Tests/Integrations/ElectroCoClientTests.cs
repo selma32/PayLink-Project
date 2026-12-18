@@ -52,27 +52,17 @@ public class ElectroCoClientTests
         });
 
     [Fact]
-    public async Task Inquire_WhenBillerIsSlowerThanTimeout_ReturnsTimeout()
-    {
-        var client = Client(new SlowHandler(), timeoutMs: 100);
-
-        var result = await client.InquireAsync("12345");
-
-        Assert.Equal(BillerOutcome.Timeout, result.Outcome);
-    }
-
-    [Fact]
-    public async Task Inquire_Success_ReturnsAmountAndCurrency()
+    public async Task Inquire_Success_ConvertsPiastersToPounds()
     {
         var handler = new StubHandler(HttpStatusCode.OK,
-            """{"meterNumber":"12345","amount":350.00,"currency":"EGP"}""");
+            """{"meter_no":"12345","amount_due_piasters":35000,"currency_code":"EGP"}""");
 
         var result = await Client(handler).InquireAsync("12345");
 
         Assert.Equal(BillerOutcome.Success, result.Outcome);
         Assert.Equal(350.00m, result.Amount);
         Assert.Equal("EGP", result.Currency);
-        Assert.Equal("/bills/12345", handler.Path);
+        Assert.Equal("/v2/bills/12345", handler.Path);
     }
 
     [Fact]
@@ -99,23 +89,34 @@ public class ElectroCoClientTests
         Assert.Equal(BillerOutcome.Failed, result.Outcome);
     }
 
+    [Fact]
+    public async Task Inquire_WhenBillerIsSlowerThanTimeout_ReturnsTimeout()
+    {
+        var result = await Client(new SlowHandler(), timeoutMs: 100).InquireAsync("12345");
+
+        Assert.Equal(BillerOutcome.Timeout, result.Outcome);
+    }
 
     // ---------- Payment ----------
 
     [Fact]
-    public async Task Pay_WhenBillerIsSlowerThanTimeout_ReturnsTimeout()
+    public async Task Pay_SendsV2FieldNamesAndPiasters_ToTheV2Endpoint()
     {
-        var client = Client(new SlowHandler(), timeoutMs: 100);
+        var handler = new StubHandler(HttpStatusCode.OK, """{"receipt_no":"R-1","payment_status":"PAID"}""");
 
-        var result = await client.PayAsync("P-1", "12345", 350.00m);
+        await Client(handler).PayAsync("P-1", "12345", 350.50m);
 
-        Assert.Equal(BillerOutcome.Timeout, result.Outcome);   // hard case 2: becomes Unknown, money stays held
+        Assert.Equal(HttpMethod.Post, handler.Method);
+        Assert.Equal("/v2/payments", handler.Path);
+        Assert.Contains("\"payment_ref\":\"P-1\"", handler.SentBody);
+        Assert.Contains("\"meter_no\":\"12345\"", handler.SentBody);
+        Assert.Contains("\"amount_piasters\":35050", handler.SentBody);
     }
 
     [Fact]
     public async Task Pay_PaidResponse_ReturnsSuccessWithReceipt()
     {
-        var handler = new StubHandler(HttpStatusCode.OK, """{"receiptId":"R-77","status":"PAID"}""");
+        var handler = new StubHandler(HttpStatusCode.OK, """{"receipt_no":"R-77","payment_status":"PAID"}""");
 
         var result = await Client(handler).PayAsync("P-1", "12345", 350.00m);
 
@@ -125,17 +126,11 @@ public class ElectroCoClientTests
     }
 
     [Fact]
-    public async Task Pay_SendsReferenceMeterAndAmount_ToThePaymentsEndpoint()
+    public async Task Pay_WhenBillerIsSlowerThanTimeout_ReturnsTimeout()   // hard case 2
     {
-        var handler = new StubHandler(HttpStatusCode.OK, """{"receiptId":"R-1","status":"PAID"}""");
+        var result = await Client(new SlowHandler(), timeoutMs: 100).PayAsync("P-1", "12345", 350.00m);
 
-        await Client(handler).PayAsync("P-1", "12345", 350.00m);
-
-        Assert.Equal(HttpMethod.Post, handler.Method);
-        Assert.Equal("/payments", handler.Path);
-        Assert.Contains("P-1", handler.SentBody);
-        Assert.Contains("12345", handler.SentBody);
-        Assert.Contains("350", handler.SentBody);
+        Assert.Equal(BillerOutcome.Timeout, result.Outcome);
     }
 
     [Fact]
@@ -148,19 +143,30 @@ public class ElectroCoClientTests
         Assert.Equal(BillerOutcome.Refused, result.Outcome);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task Pay_SignatureRejected_ReturnsTimeout_NeverRefused(HttpStatusCode code)
+    {
+        // A wrong signing secret is our mistake, not a refusal: keep the money held.
+        var result = await Client(new StubHandler(code)).PayAsync("P-1", "12345", 350.00m);
+
+        Assert.Equal(BillerOutcome.Timeout, result.Outcome);
+    }
+
     [Fact]
     public async Task Pay_500_ReturnsTimeout_BecauseTheOutcomeIsUnknown()
     {
         var result = await Client(new StubHandler(HttpStatusCode.InternalServerError))
             .PayAsync("P-1", "12345", 350.00m);
 
-        Assert.Equal(BillerOutcome.Timeout, result.Outcome);   // never refund when we are not sure
+        Assert.Equal(BillerOutcome.Timeout, result.Outcome);
     }
 
     [Fact]
     public async Task Pay_UnclearStatusInBody_ReturnsTimeout()
     {
-        var handler = new StubHandler(HttpStatusCode.OK, """{"receiptId":"R-1","status":"PENDING"}""");
+        var handler = new StubHandler(HttpStatusCode.OK, """{"receipt_no":"R-1","payment_status":"PENDING"}""");
 
         var result = await Client(handler).PayAsync("P-1", "12345", 350.00m);
 
@@ -170,7 +176,7 @@ public class ElectroCoClientTests
     [Fact]
     public async Task Pay_RefusedStatusInBody_ReturnsRefused()
     {
-        var handler = new StubHandler(HttpStatusCode.OK, """{"receiptId":"","status":"REFUSED"}""");
+        var handler = new StubHandler(HttpStatusCode.OK, """{"receipt_no":"","payment_status":"REFUSED"}""");
 
         var result = await Client(handler).PayAsync("P-1", "12345", 350.00m);
 
@@ -182,13 +188,13 @@ public class ElectroCoClientTests
     [Fact]
     public async Task Requery_PaidResponse_ReturnsSuccess()
     {
-        var handler = new StubHandler(HttpStatusCode.OK, """{"receiptId":"R-9","status":"PAID"}""");
+        var handler = new StubHandler(HttpStatusCode.OK, """{"receipt_no":"R-9","payment_status":"PAID"}""");
 
         var result = await Client(handler).RequeryAsync("P-1");
 
         Assert.Equal(BillerOutcome.Success, result.Outcome);
         Assert.Equal("R-9", result.BillerPaymentRef);
-        Assert.Equal("/payments/P-1", handler.Path);
+        Assert.Equal("/v2/payments/P-1", handler.Path);
     }
 
     [Fact]
@@ -202,7 +208,7 @@ public class ElectroCoClientTests
     [Fact]
     public async Task Requery_UnclearStatus_ReturnsTimeout_SoThePaymentStaysUnknown()
     {
-        var handler = new StubHandler(HttpStatusCode.OK, """{"receiptId":"R-9","status":"PROCESSING"}""");
+        var handler = new StubHandler(HttpStatusCode.OK, """{"receipt_no":"R-9","payment_status":"PROCESSING"}""");
 
         var result = await Client(handler).RequeryAsync("P-1");
 

@@ -5,26 +5,39 @@ services:
       POSTGRES_USER: paylink
       POSTGRES_PASSWORD: paylink_dev
       POSTGRES_DB: paylink
-    ports:
-      - "5432:5432"
-    volumes:
-      - db-data:/var/lib/postgresql/data
+    ports: ["5432:5432"]
+    volumes: [db-data:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U paylink"]
       interval: 5s
       timeout: 5s
       retries: 10
 
+  electroco:
+    build: { context: ., dockerfile: Dockerfile.mock, args: { PROJECT: MockElectroCo } }
+    ports: ["5162:8080"]
+  aquaco:
+    build: { context: ., dockerfile: Dockerfile.mock, args: { PROJECT: MockAquaCo } }
+    ports: ["5022:8080"]
+  topupnet:
+    build: { context: ., dockerfile: Dockerfile.mock, args: { PROJECT: MockTopUpNet } }
+    ports: ["5299:8080"]
+
   api:
     image: ${PAYLINK_IMAGE:-paylink-api}
     build: .
-    ports:
-      - "8080:8080"
+    ports: ["8080:8080"]
     environment:
       ConnectionStrings__Default: "Host=db;Port=5432;Database=paylink;Username=paylink;Password=paylink_dev"
+      Billers__ElectroCo__BaseUrl: "http://electroco:8080"
+      Billers__AquaCo__BaseUrl: "http://aquaco:8080"
+      TopUpNet__BaseUrl: "http://topupnet:8080"
+      TopUpNet__CallbackUrl: "http://api:8080/api/callbacks/topupnet"
     depends_on:
-      db:
-        condition: service_healthy
+      db: { condition: service_healthy }
+      electroco: { condition: service_started }
+      aquaco: { condition: service_started }
+      topupnet: { condition: service_started }
 
 volumes:
   db-data:

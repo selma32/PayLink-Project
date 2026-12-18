@@ -60,6 +60,9 @@ jobs:
       - name: Build Docker image
         run: docker build -t paylink-api .
 
+      - name: Build the mock biller images
+        run: docker compose build electroco aquaco topupnet
+
   deploy:
     needs: build-test
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
@@ -82,8 +85,12 @@ jobs:
           docker build -t "$IMAGE:${{ github.sha }}" .
           docker push "$IMAGE:${{ github.sha }}"
 
+      - name: Build the mock biller images
+        run: docker compose build electroco aquaco topupnet
+
       - name: Deploy the new version
         run: PAYLINK_IMAGE="$IMAGE:${{ github.sha }}" docker compose up -d --no-build api
+
       - name: Health check
         id: health
         run: |
