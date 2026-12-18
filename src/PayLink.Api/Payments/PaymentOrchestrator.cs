@@ -46,7 +46,9 @@ public class PaymentOrchestrator(
 
         var fee = fees.CalculateFee(
             service.FeeType,
-            request.BillAmount);
+            request.BillAmount,
+            service.BillerCode,
+            clock.GetUtcNow().UtcDateTime);
 
         var payment = paymentService.CreatePayment(request, fee);
 
