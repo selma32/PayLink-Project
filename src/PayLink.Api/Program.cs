@@ -1,6 +1,7 @@
 using PayLink.Api.Fees;
 using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
 using PayLink.Api.Data;
 using PayLink.Api.Billers;
 using PayLink.Api.Accounts;
@@ -22,6 +23,7 @@ builder.Services.AddScoped<BillerCatalogQueryService>();
 builder.Services.AddScoped<BillerAdapterFactory>();
 builder.Services.AddScoped<PaymentSearchService>();
 builder.Services.AddScoped<IRegistrationService, RegistrationService>();
+builder.Services.AddScoped<IWalletQueryService, WalletQueryService>();
 
 //ElectroCo
 builder.Services.AddHttpClient<ElectroCoClient>(client =>
@@ -207,6 +209,46 @@ app.MapPost("/api/topups", async (TopupApiRequest body, HttpRequest http, ITopup
 });
 
 
+// Simulated login: the caller says who they are in a header. A real system would use a token.
+static bool TryGetCaller(HttpRequest http, out Guid caller)
+    => Guid.TryParse(http.Headers["X-User-Id"].ToString(), out caller);
+
+app.MapGet("/api/customers/{customerId:guid}/wallet",
+    async (Guid customerId, HttpRequest http, IWalletQueryService wallets) =>
+{
+    if (!TryGetCaller(http, out var caller)) return Results.StatusCode(StatusCodes.Status401Unauthorized);
+    if (caller != customerId) return Results.StatusCode(StatusCodes.Status403Forbidden);   // US-3 scenario 5
+
+    var summary = await wallets.GetSummaryAsync(customerId);
+    if (summary is null) return Results.NotFound(new { error = "This customer has no wallet." });
+
+    // two decimal places as text: JSON numbers would drop the trailing zero (147.5)
+    return Results.Ok(new
+    {
+        walletId = summary.WalletId,
+        currency = summary.Currency,
+        available = summary.Available.ToString("F2", CultureInfo.InvariantCulture),
+        held = summary.Held.ToString("F2", CultureInfo.InvariantCulture)
+    });
+});
+
+app.MapGet("/api/customers/{customerId:guid}/transactions",
+    async (Guid customerId, int? limit, HttpRequest http, IWalletQueryService wallets) =>
+{
+    if (!TryGetCaller(http, out var caller)) return Results.StatusCode(StatusCodes.Status401Unauthorized);
+    if (caller != customerId) return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+    var lines = await wallets.GetHistoryAsync(customerId, limit ?? 50);
+    return Results.Ok(lines.Select(l => new
+    {
+        l.CreatedAt,
+        l.Type,
+        l.Bucket,
+        amount = l.Amount.ToString("F2", CultureInfo.InvariantCulture),
+        l.PaymentReference,
+        l.Status
+    }));
+});
 app.Run();
 
 
