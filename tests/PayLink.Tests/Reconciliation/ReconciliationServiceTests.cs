@@ -171,9 +171,8 @@ public class ReconciliationServiceTests
     }
 
     [Fact]
-    public void Compare_WhenUnknownPaymentExistsInSettlementFile_MarksPaymentAsCompleted()
+    public void Compare_WhenUnknownPaymentExistsInSettlementFile_FlagsItAndKeepsItUnknown()
     {
-        // Arrange
         var fileId = Guid.NewGuid();
 
         var payment = new Payment
@@ -196,22 +195,21 @@ public class ReconciliationServiceTests
             PaidAt = DateTime.UtcNow
         };
 
-        var service = new ReconciliationService();
-
-        // Act
-        service.Compare(
+        var differences = new ReconciliationService().Compare(
             fileId,
             new List<Payment> { payment },
             new List<SettlementEntry> { entry });
 
-        // Assert
-        Assert.Equal(PaymentState.Completed, payment.Status);
+        var difference = Assert.Single(differences);
+        Assert.Equal(DifferenceType.UnknownSettled, difference.DifferenceType);
+        Assert.Equal(payment.Id, difference.PaymentId);
+        Assert.Equal(entry.Id, difference.SettlementEntryId);
+        Assert.Equal(PaymentState.Unknown, payment.Status);   // reconciliation never changes a payment
     }
 
     [Fact]
-    public void Compare_WhenUnknownPaymentIsMissingFromSettlementFile_MarksPaymentAsFailed()
+    public void Compare_WhenUnknownPaymentIsMissingFromSettlementFile_FlagsItAndKeepsItUnknown()
     {
-        // Arrange
         var fileId = Guid.NewGuid();
 
         var payment = new Payment
@@ -225,17 +223,57 @@ public class ReconciliationServiceTests
             Status = PaymentState.Unknown
         };
 
-        var service = new ReconciliationService();
-
-        // Act
-        service.Compare(
+        var differences = new ReconciliationService().Compare(
             fileId,
             new List<Payment> { payment },
             new List<SettlementEntry>());
 
-        // Assert
-        Assert.Equal(PaymentState.Failed, payment.Status);
+        var difference = Assert.Single(differences);
+        Assert.Equal(DifferenceType.UnknownNotInFile, difference.DifferenceType);
+        Assert.Equal(payment.Id, difference.PaymentId);
+        Assert.Null(difference.SettlementEntryId);
+        Assert.Equal(PaymentState.Unknown, payment.Status);
     }
+
+    [Theory]
+    [InlineData(PaymentState.Failed)]
+    [InlineData(PaymentState.Refunded)]   // a refused payment ends as Refunded, not Failed
+    [InlineData(PaymentState.Rejected)]
+    public void Compare_WhenPaymentThatDidNotCompleteIsInSettlementFile_ReturnsFailedButSettled(
+        PaymentState status)
+    {
+        var fileId = Guid.NewGuid();
+
+        var payment = new Payment
+        {
+            Reference = "P-456",
+            CustomerId = Guid.NewGuid(),
+            ServiceId = Guid.NewGuid(),
+            BillAmount = 100m,
+            IdempotencyKey = "key-456",
+            RequestHash = "hash-456",
+            Status = status
+        };
+
+        var entry = new SettlementEntry
+        {
+            Id = Guid.NewGuid(),
+            SettlementFileId = fileId,
+            PaymentReference = "P-456",
+            Amount = 100m,
+            PaidAt = DateTime.UtcNow
+        };
+
+        var differences = new ReconciliationService().Compare(
+            fileId,
+            new List<Payment> { payment },
+            new List<SettlementEntry> { entry });
+
+        var difference = Assert.Single(differences);
+        Assert.Equal(DifferenceType.FailedButSettled, difference.DifferenceType);
+        Assert.Equal(status, payment.Status);
+    }
+
 
 
 

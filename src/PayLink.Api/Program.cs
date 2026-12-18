@@ -14,6 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddValidation();
 builder.Services.AddScoped<BillerCatalogService>();
 builder.Services.AddScoped<BillerCatalogQueryService>();
+
 builder.Services.AddHttpClient<ElectroCoClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["Billers:ElectroCo:BaseUrl"]!);
@@ -21,7 +22,16 @@ builder.Services.AddHttpClient<ElectroCoClient>(client =>
 });
 builder.Services.AddScoped<IBillerAdapter, ElectroCoAdapter>();
 builder.Services.AddScoped<BillerAdapterFactory>();
+builder.Services.AddScoped<ITopupService, TopupService>();
 
+builder.Services.AddHttpClient<AquaCoClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Billers:AquaCo:BaseUrl"]!);
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddScoped<IBillerAdapter, AquaCoAdapter>();
+
+builder.Services.AddScoped<BillerAdapterFactory>();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
@@ -34,6 +44,9 @@ builder.Services.AddScoped<AuditWriter>();
 builder.Services.AddScoped<IWalletService, WalletService>();
 builder.Services.AddScoped<ReconciliationService>();
 builder.Services.AddScoped<ReconciliationProcessor>();
+
+builder.Services.AddScoped<SettlementFileParser>();
+builder.Services.AddScoped<SettlementFileService>();
 
 builder.Services.AddScoped<IServiceLookup>(sp =>
     sp.GetRequiredService<BillerCatalogService>());
@@ -64,6 +77,7 @@ using (var scope = app.Services.CreateScope())
 app.MapBillerCatalogCustomer();
 app.MapBillerCatalogAdmin();
 app.MapFeeAdmin();
+app.MapReconciliationAdmin();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -100,7 +114,23 @@ app.MapGet("/test/electroco/{meterNumber}", async (
     var result = await client.InquireAsync(meterNumber);
     return Results.Ok(result);
 });
+
+app.MapPost("/api/topups", async (TopupApiRequest body, HttpRequest http, ITopupService topups) =>
+{
+    var key = http.Headers["Idempotency-Key"].ToString();
+    try
+    {
+        var result = await topups.TopUpAsync(new TopupRequest(
+            body.CustomerId, body.Source, body.Amount, key, body.AgentId, body.CardNumber));
+        return Results.Ok(result);
+    }
+    catch (TopupValidationException ex) { return Results.BadRequest(new { error = ex.Message }); }
+    catch (IdempotencyConflictException ex) { return Results.Conflict(new { error = ex.Message }); }
+});
+
+
 app.Run();
+
 
 record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
 {

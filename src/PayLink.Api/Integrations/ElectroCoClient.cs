@@ -59,8 +59,10 @@ public class ElectroCoClient
         try
         {
             var response = await _http.GetAsync($"/payments/{Uri.EscapeDataString(paymentReference)}", ct);
+
             if (response.StatusCode == HttpStatusCode.NotFound)
                 return new BillerResult(BillerOutcome.Refused, Reason: "Payment not found at biller");
+
             if (!response.IsSuccessStatusCode)
                 return new BillerResult(BillerOutcome.Timeout, Reason: $"HTTP {(int)response.StatusCode}");
 

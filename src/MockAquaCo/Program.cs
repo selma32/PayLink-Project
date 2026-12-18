@@ -20,6 +20,7 @@ var bills = new ConcurrentDictionary<string, decimal>
 var payments = new ConcurrentDictionary<string, PaidRecord>();   // by PaymentRef (same ref twice = same result)
 var paidAccounts = new ConcurrentDictionary<string, string>();   // account -> PaymentRef that paid it
 
+// puts body inside soap:Body inside soap:Envelop
 IResult Envelope(XElement body) =>
     Results.Content(
         new XDocument(new XElement(soap + "Envelope",
@@ -67,8 +68,10 @@ app.MapPost("/aquaco", async (HttpRequest req, int? delay, bool? fail) =>
         case "GetBillRequest":
             {
                 var account = Field(op, "AccountNo") ?? "";
+
                 if (!bills.TryGetValue(account, out var amount))
                     return Envelope(Result("GetBillResponse", "AQ-101", "Account not found"));
+
                 if (paidAccounts.ContainsKey(account))
                     return Envelope(Result("GetBillResponse", "AQ-301", "Bill already paid"));
 
@@ -82,6 +85,7 @@ app.MapPost("/aquaco", async (HttpRequest req, int? delay, bool? fail) =>
             {
                 var account = Field(op, "AccountNo") ?? "";
                 var paymentRef = Field(op, "PaymentRef") ?? "";
+
                 if (paymentRef == "" || !decimal.TryParse(Field(op, "PaidAmount"), NumberStyles.Number,
                         CultureInfo.InvariantCulture, out var paidAmount))
                     return Envelope(Result("PayBillResponse", "AQ-400", "Missing or invalid field"));
@@ -92,10 +96,13 @@ app.MapPost("/aquaco", async (HttpRequest req, int? delay, bool? fail) =>
 
                 if (account == "REFUSE")
                     return Envelope(Result("PayBillResponse", "AQ-302", "Account suspended"));
+
                 if (!bills.TryGetValue(account, out var billAmount))
                     return Envelope(Result("PayBillResponse", "AQ-101", "Account not found"));
+
                 if (paidAccounts.ContainsKey(account))
                     return Envelope(Result("PayBillResponse", "AQ-301", "Bill already paid"));
+
                 if (paidAmount > billAmount)
                     return Envelope(Result("PayBillResponse", "AQ-201", "Payment exceeds bill amount"));
 

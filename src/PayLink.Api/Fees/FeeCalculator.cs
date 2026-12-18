@@ -49,10 +49,10 @@ public class FeeCalculator
     };
 
     private bool IsInPromotion(string? biller, DateTime transactionDate)
-        => !string.IsNullOrEmpty(biller)
-           && biller == _settings.PromotionalBiller
-           && transactionDate.Date >= _settings.PromotionStartDate.Date
-           && transactionDate.Date <= _settings.PromotionEndDate.Date;
+    => !string.IsNullOrEmpty(biller)
+    && string.Equals(biller, _settings.PromotionalBiller, StringComparison.OrdinalIgnoreCase)
+    && transactionDate.Date >= _settings.PromotionStartDate.Date
+    && transactionDate.Date <= _settings.PromotionEndDate.Date;
 
     private static decimal RoundFee(decimal fee)
         => Math.Round(fee, 2, MidpointRounding.AwayFromZero);

@@ -1,6 +1,11 @@
 namespace PayLink.Api.Reconciliation;
 
-public enum DifferenceType { FailedButSettled, CompletedNotInFile, UnknownEntry, AmountMismatch }
+// New values go at the END: the column stores the number, so the order must never change.
+public enum DifferenceType
+{
+    FailedButSettled, CompletedNotInFile, UnknownEntry, AmountMismatch,
+    UnknownSettled, UnknownNotInFile
+}
 public enum DifferenceReviewStatus { Open, Reviewed }
 
 public class ReconciliationDifference
