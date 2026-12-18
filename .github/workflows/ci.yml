@@ -61,7 +61,7 @@ jobs:
         run: docker build -t paylink-api .
 
       - name: Build the mock biller images
-        run: docker compose build mock-electroco mock-aquaco mock-topupnet
+        run: docker compose build electroco aquaco topupnet
 
   deploy:
     needs: build-test
@@ -86,7 +86,7 @@ jobs:
           docker push "$IMAGE:${{ github.sha }}"
 
       - name: Build the mock biller images
-        run: docker compose build mock-electroco mock-aquaco mock-topupnet
+        run: docker compose build electroco aquaco topupnet
 
       - name: Deploy the new version
         run: PAYLINK_IMAGE="$IMAGE:${{ github.sha }}" docker compose up -d --no-build api
