@@ -64,7 +64,7 @@ public class BillerCatalogService(AppDbContext db, IOptions<BillerCatalogOptions
         biller.BaseUrl = r.BaseUrl;
         biller.TimeoutSeconds = r.TimeoutSeconds;
 
-        Audit(actorId, "ENABLE_BILLER", "Biller", biller.Id, old, Snapshot(biller), r.Reason);
+        Audit(actorId, "UPDATE_BILLER", "Biller", biller.Id, old, Snapshot(biller), r.Reason);
         await db.SaveChangesAsync();
         return biller;
     }

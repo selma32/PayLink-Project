@@ -1,4 +1,4 @@
-namespace PayLink.Api.Fraud;
+namespace PayLink.Api.Accounts;
 
 public interface IAccountBlocker
 {

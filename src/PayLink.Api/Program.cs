@@ -2,12 +2,26 @@ using PayLink.Api.Fees;
 using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 using PayLink.Api.Data;
-using PayLink.Api.Accounts;
 using PayLink.Api.Billers;
+using PayLink.Api.Accounts;
 using PayLink.Api.Payments;
+using PayLink.Api.Reconciliation;
+using PayLink.Api.Integrations;
+
 
 var builder = WebApplication.CreateBuilder(args);
+
 builder.Services.AddValidation();
+builder.Services.AddScoped<BillerCatalogService>();
+builder.Services.AddScoped<BillerCatalogQueryService>();
+builder.Services.AddHttpClient<ElectroCoClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Billers:ElectroCo:BaseUrl"]!);
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddScoped<IBillerAdapter, ElectroCoAdapter>();
+builder.Services.AddScoped<BillerAdapterFactory>();
+
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
@@ -15,7 +29,8 @@ builder.Services.Configure<BillerCatalogOptions>(
     builder.Configuration.GetSection("BillerCatalog"));
 builder.Services.AddScoped<AuditWriter>();
 builder.Services.AddScoped<IWalletService, WalletService>();
-builder.Services.AddScoped<BillerCatalogService>();
+builder.Services.AddScoped<ReconciliationService>();
+builder.Services.AddScoped<ReconciliationProcessor>();
 
 builder.Services.AddScoped<IServiceLookup>(sp =>
     sp.GetRequiredService<BillerCatalogService>());
@@ -33,12 +48,15 @@ builder.Services.AddScoped<FeeCalculator>(serviceProvider =>
 
     return new FeeCalculator(settings);
 });
+builder.Services.AddScoped<CommissionService>();
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+app.MapBillerCatalogCustomer();
+app.MapBillerCatalogAdmin();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -68,6 +86,13 @@ app.MapGet("/weatherforecast", () =>
 .WithName("GetWeatherForecast");
 
 app.MapGet("/health", () => Results.Ok("healthy"));
+app.MapGet("/test/electroco/{meterNumber}", async (
+    string meterNumber,
+    ElectroCoClient client) =>
+{
+    var result = await client.InquireAsync(meterNumber);
+    return Results.Ok(result);
+});
 app.Run();
 
 record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
