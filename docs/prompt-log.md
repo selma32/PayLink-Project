@@ -166,3 +166,30 @@ Tool and model: claude.ai (Claude Sonnet 5.5)\
 Prompt: how do I prove that adding the dummy biller changed only the integration module (hard case 8)\
 Summary of answer: use git log --stat on the adapter file as the evidence that only one file changed.\
 Verdict & why: Fixed. With a file path, git log --stat only lists the files that match that path, so it hid the test file in the same commit. I ran git show --stat on the commit instead and it showed two files (the adapter and its test), and the report note lists both.
+
+## 17
+Date: 07-Dec-2026\
+Author: Shrouk Esam\
+Stage: implementation (database)\
+Tool and model: claude.ai (Claude Sonnet 5.5)\
+Prompt: I installed PostgreSQL and I know nothing about EF Core. From our ER diagram, what do I do step by step to create the database?\
+Summary of answer: a step list: install the EF Core tools and packages, add a connection string, create an empty AppDbContext, then entities and a migration. The commands installed the newest packages without a version.\
+Verdict & why: Fixed (the newest Microsoft.EntityFrameworkCore.Design is 11.0.0 and targets .NET 11, but our project is net10.0, so the build failed with NU1202. I pinned --version 10.0.0 for both EF Core packages and for the dotnet-ef tool. Rule for the team: pin EF Core package versions to the project's .NET version)
+
+## 18
+Date: 07-Dec-2026\
+Author: Shrouk Esam\
+Stage: implementation (project structure)\
+Tool and model: claude.ai (Claude Sonnet 5.5)\
+Prompt: I want to create the module folders and push them so the team can start.\
+Summary of answer: commands that created nine folders under src/PayLink.Api, including a folder called Wallet.\
+Verdict & why: Fixed (a folder called Wallet invites the namespace PayLink.Api.Wallet, which clashes with the class Wallet. The AI noticed this one step later. I renamed the folder to Accounts in a small pull request before any code was inside it)
+
+## 19
+Date: 09-Dec-2026\
+Author: Shrouk Esam\
+Stage: implementation (database)\
+Tool and model: claude.ai (Claude Sonnet 5.5)\
+Prompt: I uploaded my AddPayments migration and asked what to do.\
+Summary of answer: the AI first guessed that the earlier migration AddFeeConfiguration was empty, and that this is why AddPayments also created FeeRules, FeeTiers and SystemSettings.\
+Verdict & why: Fixed (the guess was wrong: when I pasted the real AddFeeConfiguration file, it already created those three tables, so applying both migrations would fail with "relation already exists". I removed the three CreateTable blocks, their four indexes and the matching DropTable lines from AddPayments, then checked it with Select-String, dotnet ef migrations has-pending-model-changes and the table list in psql)
