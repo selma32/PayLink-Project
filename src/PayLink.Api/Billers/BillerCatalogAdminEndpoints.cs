@@ -27,8 +27,10 @@ public static class BillerCatalogEndpoints
     }
 
     // Temporary: read actor from header until real auth exists.
-    private static Guid Actor(HttpContext c) =>
-        Guid.TryParse(c.Request.Headers["X-Admin-Id"], out var id) ? id : Guid.Empty;
+    private static Guid? Actor(HttpContext c) =>
+    Guid.TryParse(c.Request.Headers["X-Admin-Id"], out var id) && id != Guid.Empty
+        ? id
+        : null;
 
     private static async Task<IResult> Run(Func<Task<IResult>> action)
     {

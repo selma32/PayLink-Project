@@ -40,6 +40,9 @@ builder.Services.AddScoped<IWalletService, WalletService>();
 builder.Services.AddScoped<ReconciliationService>();
 builder.Services.AddScoped<ReconciliationProcessor>();
 
+builder.Services.AddScoped<SettlementFileParser>();
+builder.Services.AddScoped<SettlementFileService>();
+
 builder.Services.AddScoped<IServiceLookup>(sp =>
     sp.GetRequiredService<BillerCatalogService>());
 
@@ -69,6 +72,7 @@ using (var scope = app.Services.CreateScope())
 app.MapBillerCatalogCustomer();
 app.MapBillerCatalogAdmin();
 app.MapFeeAdmin();
+app.MapReconciliationAdmin();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
