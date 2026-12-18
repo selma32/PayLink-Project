@@ -51,7 +51,7 @@ pipeline also builds and pushes the image tagged with the commit, starts the API
 compose, and checks `/health` up to 30 times. If the check passes, the image is tagged `stable`. If it fails, the
 last `stable` image is started again (rollback). The deployment runs on the build machine, so it shows the whole
 flow but does not keep a server running.
-Coverage: 89.7%. Tests: 53 passing on the last run.
+Coverage: 80.8% line coverage of PayLink.Api. Tests: <N> passing on the last run.
 
 ## 6. Load test (100 payments per second)
 Because the `POST /api/payments` endpoint is not yet wired into `Program.cs`, the load test was executed with
@@ -80,3 +80,7 @@ The fee strategy is still chosen with a switch statement rather than a registry 
 only two tiers while the database schema can hold more. `InProcessEventBus` keeps queued events in memory, so
 moving to a durable broker (such as RabbitMQ) behind `IEventPublisher` would prevent losing queued events on an API
 restart.
+Coverage is lower than it could be because the HTTP endpoint classes (fees, notifications, reconciliation) and
+`PaymentEventConsumer` have no tests of their own and show 0%. The logic behind them is covered at 88 to 100%
+(`SettingsService`, `NotificationQueryService`, `ReconciliationService`, `PaymentEventProcessor`). Adding
+endpoint tests would be the next step.
