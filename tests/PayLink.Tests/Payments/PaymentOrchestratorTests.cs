@@ -204,6 +204,44 @@ public class PaymentOrchestratorTests
         Assert.Equal(1, h.Notifier.Completed);
         Assert.Equal(1, h.Biller.Calls);
     }
+        [Fact]
+    public async Task Promotional_biller_pays_no_fee_during_the_promotion()
+    {
+        var h = new Harness();
+
+        var service = new ServiceInfo(
+            h.ServiceId,
+            Guid.NewGuid(),
+            "ELECTROCO",
+            "Electricity",
+            true);
+
+        var today = DateTime.UtcNow.Date;
+        var promotionCalculator = new FeeCalculator(new FeeSettings
+        {
+            PromotionalBiller = "ELECTROCO",
+            PromotionStartDate = today.AddDays(-2),
+            PromotionEndDate = today.AddDays(2)
+        });
+
+        var orchestrator = new PaymentOrchestrator(
+            new PaymentService(h.Repository),
+            h.Repository,
+            new FakeCatalog(service),
+            promotionCalculator,
+            h.Fraud,
+            new TestFraudHandler(false),
+            h.Wallet,
+            h.Biller,
+            h.Notifier,
+            TimeProvider.System);
+
+        var payment = await orchestrator.PayAsync(h.Request());
+
+        Assert.Equal(PaymentState.Completed, payment.Status);
+        Assert.Equal(0m, payment.FeeAmount);
+        Assert.Equal(350m, h.Wallet.LastHoldAmount);
+    }
 
     [Fact]
     public async Task Fraud_rejection_does_not_hold_money()

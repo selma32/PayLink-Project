@@ -148,5 +148,19 @@ public class FeeCalculatorTests
 
         Assert.Equal(decimal.Parse(expected), fee);
     }
+        [Fact]
+    public void CalculateFee_PromotionalBillerCode_IgnoresCase()
+    {
+        var calculator = new FeeCalculator(new FeeSettings
+        {
+            PromotionalBiller = "ELECTROCO",
+            PromotionStartDate = new DateTime(2026, 12, 1),
+            PromotionEndDate = new DateTime(2026, 12, 31)
+        });
 
+        var fee = calculator.CalculateFee(
+            "Electricity", 100m, "electroco", new DateTime(2026, 12, 7));
+
+        Assert.Equal(0m, fee);
+    }
 }
