@@ -9,38 +9,52 @@ using PayLink.Api.Reconciliation;
 using PayLink.Api.Integrations;
 using PayLink.Api.Notifications;
 using PayLink.Api.Events;
+using PayLink.Api.Fraud;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddValidation();
 builder.Services.AddScoped<BillerCatalogService>();
 builder.Services.AddScoped<BillerCatalogQueryService>();
+builder.Services.AddScoped<BillerAdapterFactory>();
 
+//ElectroCo
 builder.Services.AddHttpClient<ElectroCoClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["Billers:ElectroCo:BaseUrl"]!);
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 builder.Services.AddScoped<IBillerAdapter, ElectroCoAdapter>();
-builder.Services.AddScoped<BillerAdapterFactory>();
-builder.Services.AddScoped<ITopupService, TopupService>();
 
+//AquaCo
 builder.Services.AddHttpClient<AquaCoClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["Billers:AquaCo:BaseUrl"]!);
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 builder.Services.AddScoped<IBillerAdapter, AquaCoAdapter>();
+builder.Services.AddScoped<IBillerPayer, BillerPayer>();
 
-builder.Services.AddScoped<BillerAdapterFactory>();
+//TopUpNet
+builder.Services.AddScoped<TopUpNetCallbackHandler>();
+builder.Services.Configure<TopUpNetOptions>(builder.Configuration.GetSection("TopUpNet"));
+builder.Services.AddHttpClient<TopUpNetClient>(client =>
+{
+    client.BaseAddress = new Uri(
+        builder.Configuration["TopUpNet:BaseUrl"]!);
+
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddScoped<ITopupService, TopupService>();
+builder.Services.AddScoped<IBillerAdapter, TopUpNetAdapter>();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
 builder.Services.AddScoped<PaymentOrchestrator>();
 builder.Services.AddHostedService<PaymentRequeryScheduler>();
-builder.Services.Configure<BillerCatalogOptions>(
-    builder.Configuration.GetSection("BillerCatalog"));
+builder.Services.Configure<BillerCatalogOptions>(builder.Configuration.GetSection("BillerCatalog"));
 builder.Services.AddScoped<AuditWriter>();
 builder.Services.AddScoped<IWalletService, WalletService>();
 builder.Services.AddScoped<ReconciliationService>();
@@ -49,13 +63,18 @@ builder.Services.AddScoped<ReconciliationProcessor>();
 builder.Services.AddScoped<SettlementFileParser>();
 builder.Services.AddScoped<SettlementFileService>();
 
-builder.Services.AddScoped<IServiceLookup>(sp =>
-    sp.GetRequiredService<BillerCatalogService>());
+builder.Services.AddScoped<IServiceLookup>(sp => sp.GetRequiredService<BillerCatalogService>());
 
 
 builder.Services.AddScoped<IFraudContextProvider, FraudContextProvider>();
-builder.Services.Configure<FeeSettings>(
-    builder.Configuration.GetSection("Fees"));
+builder.Services.Configure<FraudSettings>(
+    builder.Configuration.GetSection("Fraud"));
+
+builder.Services.AddScoped<FraudHandler>(sp =>
+    FraudChainBuilder.Build(
+        sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<FraudSettings>>().Value,
+        sp.GetRequiredService<IAccountBlocker>()));
+builder.Services.Configure<FeeSettings>(builder.Configuration.GetSection("Fees"));
 
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped(_ => new NotificationRetryService(
@@ -71,11 +90,14 @@ builder.Services.AddScoped<CommissionService>();
 builder.Services.AddSingleton<InProcessEventBus>();
 builder.Services.AddSingleton<IEventPublisher>(sp => sp.GetRequiredService<InProcessEventBus>());
 builder.Services.AddScoped<IPaymentNotifier, EventPaymentNotifier>();
+builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<PaymentEventProcessor>();
 builder.Services.AddHostedService<PaymentEventConsumer>();
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+
+builder.Services.AddSingleton(TimeProvider.System);
 
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
@@ -87,6 +109,7 @@ app.MapBillerCatalogAdmin();
 app.MapFeeAdmin();
 app.MapReconciliationAdmin();
 app.MapNotificationAdmin();
+app.MapTopUpNetCallback();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
