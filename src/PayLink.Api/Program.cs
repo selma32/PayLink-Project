@@ -77,7 +77,7 @@ app.MapGet("/test/electroco/{meterNumber}", async (
     string meterNumber,
     ElectroCoClient client) =>
 {
-    var result = await client.GetBillerAsync(meterNumber);
+    var result = await client.InquireAsync(meterNumber);
     return Results.Ok(result);
 });
 app.Run();

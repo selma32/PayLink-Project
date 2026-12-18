@@ -7,17 +7,22 @@ public class BillerAdapterFactoryTests
     private class FakeAdapter : IBillerAdapter
     {
         public string BillerCode { get; }
+
         public FakeAdapter(string code)
         {
             BillerCode = code;
         }
 
-        public Task<BillerResult> GetBillerAsync(string accountNumber)
-        {
+        public Task<BillerResult> InquireAsync(string accountNumber, CancellationToken ct = default) =>
             throw new NotImplementedException();
-        }
-    }
 
+        public Task<BillerResult> PayAsync(string paymentReference, string accountNumber,
+            decimal amount, CancellationToken ct = default) =>
+            throw new NotImplementedException();
+
+        public Task<BillerResult> RequeryAsync(string paymentReference, CancellationToken ct = default) =>
+            throw new NotImplementedException();
+    }
     [Fact]
     public void GetAdapter_ReturnsMatchingAdapter()
     {

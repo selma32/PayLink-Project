@@ -1,17 +1,16 @@
 namespace PayLink.Api.Integrations;
 
-public class ElectroCoAdapter : IBillerAdapter
+public class ElectroCoAdapter(ElectroCoClient client) : IBillerAdapter
 {
-    private readonly ElectroCoClient _client;
     public string BillerCode => "ELECTROCO";
 
-    public ElectroCoAdapter(ElectroCoClient client)
-    {
-        _client = client;        
-    }
+    public Task<BillerResult> InquireAsync(string accountNumber, CancellationToken ct = default) =>
+        client.InquireAsync(accountNumber, ct);
 
-    public Task<BillerResult> GetBillerAsync(string meterNumber)
-    {
-        return _client.GetBillerAsync(meterNumber);
-    }
+    public Task<BillerResult> PayAsync(string paymentReference, string accountNumber,
+        decimal amount, CancellationToken ct = default) =>
+        client.PayAsync(paymentReference, accountNumber, amount, ct);
+
+    public Task<BillerResult> RequeryAsync(string paymentReference, CancellationToken ct = default) =>
+        client.RequeryAsync(paymentReference, ct);
 }
