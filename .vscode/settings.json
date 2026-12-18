@@ -1,3 +1,7 @@
 {
-    "dotnet.defaultSolution": "PayLink.slnx"
+    "dotnet.defaultSolution": "PayLink.slnx",
+    "cSpell.words": [
+        "Topup",
+        "topups"
+    ]
 }

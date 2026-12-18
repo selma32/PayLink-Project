@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/MockAquaCo/MockAquaCo.csproj" />
     <Project Path="src/MockElectroCo/MockElectroCo.csproj" />
+    <Project Path="src/MockTopUpNet/MockTopUpNet.csproj" />
     <Project Path="src/PayLink.Api/PayLink.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
