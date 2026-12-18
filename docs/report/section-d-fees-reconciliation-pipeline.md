@@ -11,6 +11,12 @@ value has an allowed range (for example a percentage must be between 0 and 1), a
 reason is rejected. Every edit writes one audit record with who, when, the old value, the new value and why. The
 new value is used from the next request.
 
+The promotion is configured, not hard-coded. `Fees:PromotionalBiller`, `Fees:PromotionStartDate` and
+`Fees:PromotionEndDate` are read from `appsettings.json` (or the environment variables `Fees__PromotionalBiller`,
+`Fees__PromotionStartDate` and `Fees__PromotionEndDate` in Docker Compose). It is off by default because no biller
+is named. It applies to one biller, both dates are included, and the tests cover the first day, the last day,
+a day outside, and another biller.
+
 ## 2. Agent commission
 When a payment is Completed and was made through an agent, the agent gets 40% of the service fee, rounded half up.
 The money moves from the fee income wallet to the agent wallet in two ledger entries that add up to zero, one
