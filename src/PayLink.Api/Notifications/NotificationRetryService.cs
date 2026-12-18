@@ -15,10 +15,12 @@ public class NotificationRetryService(IReadOnlyList<TimeSpan>? delays = null, Ac
 
             if (attempt < MaxRetries)
             {
-                wait?.Invoke(attempt < (delays?.Count ?? 0) ? delays![attempt] : TimeSpan.Zero);
+                wait?.Invoke(DelayBeforeRetry(attempt));
             }
         }
 
         return NotificationStatus.Undelivered;
     }
+    private TimeSpan DelayBeforeRetry(int attempt)
+    => delays is not null && attempt < delays.Count ? delays[attempt] : TimeSpan.Zero;
 }

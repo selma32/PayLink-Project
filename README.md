@@ -40,6 +40,7 @@ dotnet test PayLink.slnx
 | Biller catalog (admin) | `POST/PUT/PATCH /api/admin/billers/...` |
 | Fees and limits (admin) | `GET /api/admin/settings`, `PUT /api/admin/settings/{key}` |
 | Reconciliation (admin) | `POST /api/admin/reconciliation/files?billerCode=..&date=..` (body: settlement JSON), `POST .../files/{id}/run`, `GET .../files/{id}` |
+| Notifications (admin) | `GET /api/admin/notifications?status=Undelivered&take=50` |
 
 Admin calls read the acting admin from the `X-Admin-Id` header until real authentication is merged.
 

@@ -212,8 +212,8 @@ public class NotificationServiceTests : IAsyncLifetime
         => await Assert.ThrowsAsync<InvalidOperationException>(
             () => NewService().NotifyPaymentAsync(Guid.NewGuid(), NotificationTemplate.PaymentCompleted));
 
-        private static readonly TimeSpan[] Delays =
-        [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)];
+    private static readonly TimeSpan[] Delays =
+    [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)];
 
     [Fact]
     public void SendWithRetry_WaitsBeforeEachRetry_ButNotAfterTheLastFailure()
