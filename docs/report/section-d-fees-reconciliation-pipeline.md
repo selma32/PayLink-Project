@@ -37,6 +37,10 @@ An admin triggers reconciliation through three endpoints:
 
 Every feature was built test first; the history shows RED then GREEN for each one.
 
+Complete red, green, cleanup cycles are in the history for the fee strategies (c434c94, 8b63ac5, e1aeefa),
+the fee admin edits (887474e, 2c7ca1a, 435ff36), the notification retry delay (d153d5d, 10c415c, 90c0923) and
+reconciliation (aa722e9, a7a7f2e, e57910b).
+
 ## 4. Notifications and event bus (hard case 5)
 When a payment finishes (`Completed`, `Failed`, or `Processing`), `EventPaymentNotifier` publishes a
 `PaymentEvent` to `InProcessEventBus` (an unbounded `System.Threading.Channels.Channel<PaymentEvent>`) and
@@ -49,6 +53,10 @@ implementing `INotificationSender`). A failed send is retried 3 times (`1s`, `2s
 `NotificationRetryService` and then marked `Undelivered`; it never changes the payment result. Duplicate events
 are ignored by checking whether a notification with the same payment ID and template already exists. Undelivered
 notifications can be viewed via `GET /api/admin/notifications?status=Undelivered&take=50`.
+
+No separate broker container runs in Docker Compose. We chose the in-process bus (see ADR 2) because the
+payment path stays synchronous and one database serves all modules. The trade-off is that queued events are
+lost on restart; `IEventPublisher` lets us swap in RabbitMQ later without changing payment code.
 
 ## 5. Pipeline and deployment
 On every push the pipeline restores, builds, checks formatting, runs all tests with coverage and builds the Docker
@@ -90,3 +98,9 @@ Coverage is lower than it could be because the HTTP endpoint classes (fees, noti
 `PaymentEventConsumer` have no tests of their own and show 0%. The logic behind them is covered at 88 to 100%
 (`SettingsService`, `NotificationQueryService`, `ReconciliationService`, `PaymentEventProcessor`). Adding
 endpoint tests would be the next step.
+The promotion dates and biller are not yet editable through the admin endpoint, because that endpoint only
+accepts numbers. The `FeeRules` and `FeeTiers` tables exist in the schema but the calculator reads its values from
+settings, so they are unused for now. Coverage is lower than it could be because the HTTP endpoint classes
+(fees, notifications, reconciliation) and `PaymentEventConsumer` have no tests of their own and show 0%. The
+logic behind them is covered at 88 to 100% (`SettingsService`, `NotificationQueryService`,
+`ReconciliationService`, `PaymentEventProcessor`). Adding endpoint tests would be the next step.
