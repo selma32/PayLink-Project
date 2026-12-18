@@ -51,6 +51,7 @@ public class PaymentOrchestratorTests
         public int HoldCalls;
         public int ChargeCalls;
         public int ReleaseCalls;
+        public decimal LastReleaseAmount;
 
         public decimal LastHoldAmount;
 
@@ -85,6 +86,7 @@ public class PaymentOrchestratorTests
             decimal amount)
         {
             ReleaseCalls++;
+            LastReleaseAmount = amount;
             return Task.CompletedTask;
         }
     }
@@ -313,5 +315,66 @@ public class PaymentOrchestratorTests
         Assert.Equal(1, h.Notifier.Processing);
         Assert.Equal(1, h.Biller.Calls);
     }
+
+    //Task 5 tests
+    [Fact]
+    public async Task Refused_payment_releases_hold_and_becomes_refunded()
+    {
+        var h = new Harness();
+
+        h.Biller.Result = new BillerResult(
+            BillerOutcome.Refused,
+            Reason: "Invalid bill reference");
+
+        var payment = await h.Orchestrator.PayAsync(h.Request());
+
+        Assert.Equal(PaymentState.Refunded, payment.Status);
+        Assert.Equal("Invalid bill reference", payment.FailureReason);
+        Assert.Equal(1, h.Wallet.HoldCalls);
+        Assert.Equal(1, h.Wallet.ReleaseCalls);
+        Assert.Equal(payment.TotalAmount, h.Wallet.LastReleaseAmount);
+        Assert.Equal(0, h.Wallet.ChargeCalls);
+        Assert.Single(h.Notifier.FailedReasons);
+
+        Assert.Equal("Invalid bill reference", h.Notifier.FailedReasons[0]);
+
+        Assert.Equal(
+            new[] {
+            PaymentState.FundsHeld,
+            PaymentState.SentToBiller,
+            PaymentState.Failed,
+            PaymentState.Refunded },
+            payment.History.Select(x => x.ToStatus));
+    }
+
+    [Fact]
+    public async Task PayAsync_WhenBillerTimesOut_ShouldKeepHoldAndSetUnknown()
+    {
+        var harness = new Harness();
+
+        harness.Biller.Delay = TimeSpan.FromSeconds(11);
+
+        var request = new PaymentRequest(
+            harness.CustomerId,
+            harness.ServiceId,
+            "timeout-key",
+            100m,
+            "bill-123");
+
+        var payment = await harness.Orchestrator.PayAsync(request);
+
+        Assert.Equal(PaymentState.Unknown, payment.Status);
+        Assert.Equal(0, harness.Wallet.ReleaseCalls);
+        Assert.Equal(0, harness.Wallet.ChargeCalls);
+
+        Assert.NotNull(payment.NextRequeryAt);
+
+        Assert.Equal(
+            DateTime.UtcNow.AddMinutes(1).Minute,
+            payment.NextRequeryAt.Value.Minute);
+
+        Assert.Equal(1, harness.Notifier.Processing);
+    }
+
 
 }
