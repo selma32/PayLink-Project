@@ -25,6 +25,7 @@ builder.Services.AddScoped<PaymentSearchService>();
 builder.Services.AddScoped<IRegistrationService, RegistrationService>();
 builder.Services.AddScoped<IWalletQueryService, WalletQueryService>();
 builder.Services.AddScoped<IVerificationService, VerificationService>();
+builder.Services.AddScoped<IAccountBlocker, AccountBlocker>();
 
 //ElectroCo
 builder.Services.AddHttpClient<ElectroCoClient>(client =>
