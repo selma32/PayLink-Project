@@ -68,9 +68,10 @@ flow but does not keep a server running.
 Coverage: 80.8% line coverage of PayLink.Api. Tests: <N> passing on the last run.
 
 ## 6. Load test (100 payments per second)
-Because the `POST /api/payments` endpoint is not yet wired into `Program.cs`, the load test was executed with
-`scripts/load-test.ps1` against the database-backed endpoint `GET /api/admin/settings` running in Docker Compose
-(`http://localhost:8080`) at a target rate of 100 requests per second for 10 seconds.
+The load test was run with `scripts/load-test.ps1` against the database-backed endpoint `GET /api/admin/settings`
+running in Docker Compose (`http://localhost:8080`) at a target rate of 100 requests per second for 10 seconds.
+The payment endpoint was merged after this test was run, so the results below measure the settings endpoint,
+not a full payment. The same script can be pointed at the payment endpoint with the `-Url` option.
 
 | Metric | Result |
 |---|---|
