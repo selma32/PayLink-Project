@@ -12,14 +12,22 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddValidation();
 builder.Services.AddScoped<BillerCatalogService>();
 builder.Services.AddScoped<BillerCatalogQueryService>();
+
 builder.Services.AddHttpClient<ElectroCoClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["Billers:ElectroCo:BaseUrl"]!);
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 builder.Services.AddScoped<IBillerAdapter, ElectroCoAdapter>();
-builder.Services.AddScoped<BillerAdapterFactory>();
 
+builder.Services.AddHttpClient<AquaCoClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Billers:AquaCo:BaseUrl"]!);
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddScoped<IBillerAdapter, AquaCoAdapter>();
+
+builder.Services.AddScoped<BillerAdapterFactory>();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
