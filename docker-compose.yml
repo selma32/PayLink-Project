@@ -12,6 +12,17 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+  rabbitmq:
+    image: rabbitmq:3-management
+    environment:
+      RABBITMQ_DEFAULT_USER: paylink
+      RABBITMQ_DEFAULT_PASS: paylink_dev
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
 
   electroco:
     build: { context: ., dockerfile: Dockerfile.mock, args: { PROJECT: MockElectroCo } }
@@ -33,11 +44,14 @@ services:
       Billers__AquaCo__BaseUrl: "http://aquaco:8080"
       TopUpNet__BaseUrl: "http://topupnet:8080"
       TopUpNet__CallbackUrl: "http://api:8080/api/callbacks/topupnet"
+      EventBus__Provider: "RabbitMq"
+      RabbitMq__Host: "rabbitmq"
     depends_on:
       db: { condition: service_healthy }
       electroco: { condition: service_started }
       aquaco: { condition: service_started }
       topupnet: { condition: service_started }
+      rabbitmq: { condition: service_healthy }
 
 volumes:
   db-data:

@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PayLink.Api.Data;
-
+using PayLink.Api.Events;
 namespace PayLink.Api.Reconciliation;
 
 public static class ReconciliationEndpoints
@@ -13,7 +13,7 @@ public static class ReconciliationEndpoints
         // The body is the biller's settlement JSON: { "entries": [ { paymentReference, amount, paidAt } ] }
         g.MapPost("/files", async (
             string billerCode, DateOnly date, string? fileName,
-            HttpRequest request, SettlementFileService files) =>
+            HttpRequest request, SettlementFileService files, IReconciliationPublisher publisher) =>
         {
             using var reader = new StreamReader(request.Body);
             var json = await reader.ReadToEndAsync();
@@ -22,6 +22,7 @@ public static class ReconciliationEndpoints
             {
                 var file = await files.UploadAsync(
                     billerCode, date, fileName ?? $"{billerCode}-{date:yyyy-MM-dd}.json", json);
+                publisher.Publish(new ReconciliationRequested(file.Id));
                 return Results.Created($"/api/admin/reconciliation/files/{file.Id}", Summary(file));
             }
             catch (KeyNotFoundException e) { return Results.NotFound(new { error = e.Message }); }
