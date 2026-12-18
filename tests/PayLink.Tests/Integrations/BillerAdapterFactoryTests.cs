@@ -51,5 +51,12 @@ public class BillerAdapterFactoryTests
         Assert.Throws<NotSupportedException>(() => factory.GetAdapter(biller));
     }
 
+    [Fact]
+    public void GetAdapter_ReturnsAquaCoAdapter_ForAquaCoBiller()
+    {
+        var aqua = new AquaCoAdapter(new AquaCoClient(new HttpClient { BaseAddress = new Uri("http://localhost") }));
+        var factory = new BillerAdapterFactory(new IBillerAdapter[] { aqua });
 
+        Assert.Same(aqua, factory.GetAdapter(new Biller { Code = "AQUACO" }));
+    }
 }
