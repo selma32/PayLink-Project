@@ -58,7 +58,7 @@ public class FeeCalculator
 
     public decimal CalculateAgentCommission(decimal serviceFee)
     {
-        return serviceFee * _settings.AgentCommissionPercentage;
+        return RoundFee(serviceFee * _settings.AgentCommissionPercentage);
     }
 
     private static decimal RoundFee(decimal fee)
