@@ -87,3 +87,61 @@ Summary of answer: suggested the .NET SDK version was causing the System.Securit
 Verdict & why: Fixed. The SDK was not the cause. The warning comes from a transitive package with known vulnerabilities, kept the change out of the commit and reported it to the team.
 
 
+## 9
+Date: 18-Dec-2026\
+Author: Sohila Maher\
+Stage: Implementation\
+Tool and model: claude.ai (Claude Sonnet 5.5)\
+Prompt: "okay lets do all of this one by one, u need to tell me the code, where to put it, the commands needed" (step 1: make the fee calculator use the Strategy pattern, test first)\
+Summary of answer: an IFeeStrategy interface with Fixed, Percentage and Tiered strategies; tests first (red), then the strategies (green), then FeeCalculator choosing a strategy (cleanup)\
+Verdict & why: Accepted. The 28 existing and new tests stayed green after the refactor. Known limit, written in the pattern note: FeeCalculator still picks the strategy with a switch, so a new service type still needs an edit there.
+
+
+## 10
+Date: 18-Dec-2026\
+Author: Sohila Maher\
+Stage: Implementation\
+Tool and model: claude.ai (Claude Sonnet 5.5)\
+Prompt: step 2 of the same plan: credit the agent commission when a payment completes, test first\
+Summary of answer: a CommissionService with 8 integration tests, and commands to commit red, green and cleanup one after the other\
+Verdict & why: Fixed. The test file was saved in src/PayLink.Api instead of tests/PayLink.Tests, so the build failed with 27 errors, and the red and green commits were made without a real test run. The answer did not stop the commands when the build failed. We reset the branch, moved the file and redid red, green and cleanup so the history shows a real failing test first.
+
+
+## 11
+Date: 18-Dec-2026\
+Author: Sohila Maher\
+Stage: Implementation\
+Tool and model: claude.ai (Claude Sonnet 5.5)\
+Prompt: check that main builds after the pull (the reconciliation files showed red lines)\
+Summary of answer: PowerShell commands that used grep and git stash show stash@{0}\
+Verdict & why: Fixed. grep does not exist in PowerShell and stash@{0} must be quoted, so the commands failed. Replaced with Select-String and "stash@{0}".
+
+
+## 12
+Date: 18-Dec-2026\
+Author: Sohila Maher\
+Stage: Implementation\
+Tool and model: claude.ai (Claude Sonnet 5.5)\
+Prompt: step 3: admin endpoint to edit fees and limits with an audit record, test first\
+Summary of answer: a SettingsService, 14 integration tests and an endpoint file; it said the red run should fail with NotImplementedException\
+Verdict & why: Fixed. The integration tests need Docker, which was not running, so all 14 failed with "Docker is either not running" and not with the expected error. That would have been a red for the wrong reason, so I started Docker Desktop and ran the red again before committing.
+
+
+## 13
+Date: 18-Dec-2026\
+Author: Sohila Maher\
+Stage: Implementation\
+Tool and model: claude.ai (Claude Sonnet 5.5)\
+Prompt: step 4: pipeline with coverage, deploy on main, health check and rollback\
+Summary of answer: a ci.yml whose deploy step started every service in docker-compose.yml\
+Verdict & why: Fixed. docker compose up --build failed locally because the compose file has a mock-aquaco service with an empty Dockerfile. Changed the deploy to start only the api and its database, which is also right because mocks are not part of the real system.
+
+
+## 14
+Date: 18-Dec-2026\
+Author: Sohila Maher\
+Stage: Implementation\
+Tool and model: claude.ai (Claude Sonnet 5.5)\
+Prompt: merge origin/main into my branch before opening the pull request\
+Summary of answer: the command git merge origin/main, with no warning about the editor\
+Verdict & why: Fixed. Git opened vim for the merge message and the next commands were pasted into it, so the merge commit message contained those commands. Set core.editor to notepad, finished the merge with --no-edit and amended the message before pushing.
