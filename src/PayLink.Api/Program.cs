@@ -35,6 +35,9 @@ builder.Services.AddScoped<BillerAdapterFactory>();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
+builder.Services.AddScoped<PaymentOrchestrator>();
+builder.Services.AddHostedService<PaymentRequeryScheduler>();
 builder.Services.Configure<BillerCatalogOptions>(
     builder.Configuration.GetSection("BillerCatalog"));
 builder.Services.AddScoped<AuditWriter>();
