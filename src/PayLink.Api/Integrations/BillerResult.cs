@@ -1,6 +1,6 @@
 namespace PayLink.Api.Integrations;
 
-public enum BillerOutcome { Success, Accepted, Refused, Timeout, Failed, NotFound }
+public enum BillerOutcome { Success, Accepted, Refused, Timeout, Failed, NotFound, Pending }
 
 public record BillerResult(
     BillerOutcome Outcome,
@@ -9,3 +9,4 @@ public record BillerResult(
     string? BillerPaymentRef = null,
     string? Reason = null
 );
+

@@ -4,14 +4,17 @@ using Microsoft.EntityFrameworkCore;
 using PayLink.Api.Data;
 using PayLink.Api.Billers;
 using PayLink.Api.Accounts;
-using PayLink.Api.Integrations;
 using PayLink.Api.Payments;
+using PayLink.Api.Reconciliation;
+using PayLink.Api.Integrations;
+using PayLink.Api.Notifications;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddValidation();
 builder.Services.AddScoped<BillerCatalogService>();
 builder.Services.AddScoped<BillerCatalogQueryService>();
+
 builder.Services.AddHttpClient<ElectroCoClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["Billers:ElectroCo:BaseUrl"]!);
@@ -21,31 +24,57 @@ builder.Services.AddScoped<IBillerAdapter, ElectroCoAdapter>();
 builder.Services.AddScoped<BillerAdapterFactory>();
 builder.Services.AddScoped<ITopupService, TopupService>();
 
+builder.Services.AddHttpClient<AquaCoClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Billers:AquaCo:BaseUrl"]!);
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddScoped<IBillerAdapter, AquaCoAdapter>();
+
+builder.Services.AddScoped<BillerAdapterFactory>();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.Configure<BillerCatalogOptions>(
+    builder.Configuration.GetSection("BillerCatalog"));
 builder.Services.AddScoped<AuditWriter>();
 builder.Services.AddScoped<IWalletService, WalletService>();
+builder.Services.AddScoped<ReconciliationService>();
+builder.Services.AddScoped<ReconciliationProcessor>();
 
+builder.Services.AddScoped<SettlementFileParser>();
+builder.Services.AddScoped<SettlementFileService>();
+
+builder.Services.AddScoped<IServiceLookup>(sp =>
+    sp.GetRequiredService<BillerCatalogService>());
+
+
+builder.Services.AddScoped<IFraudContextProvider, FraudContextProvider>();
 builder.Services.Configure<FeeSettings>(
     builder.Configuration.GetSection("Fees"));
 
-builder.Services.AddScoped<FeeCalculator>(serviceProvider =>
-{
-    var settings = serviceProvider
-        .GetRequiredService<IOptionsMonitor<FeeSettings>>()
-        .CurrentValue;
-
-    return new FeeCalculator(settings);
-});
+builder.Services.AddScoped<SettingsService>();
+builder.Services.AddScoped<NotificationRetryService>();
+builder.Services.AddScoped<INotificationSender, SmsSender>();
+builder.Services.AddScoped<INotificationSender, PushSender>();
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<FeeCalculator>(sp =>
+    new FeeCalculator(sp.GetRequiredService<SettingsService>().LoadFeeSettings()));
+builder.Services.AddScoped<CommissionService>();
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+using (var scope = app.Services.CreateScope())
+{
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
 app.MapBillerCatalogCustomer();
 app.MapBillerCatalogAdmin();
+app.MapFeeAdmin();
+app.MapReconciliationAdmin();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

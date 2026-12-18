@@ -1,31 +1,33 @@
+
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PayLink.Api.Data;
+using PayLink.Api.Payments;
 
 namespace PayLink.Api.Billers;
 
-public class BillerCatalogService(AppDbContext db, IOptions<BillerCatalogOptions> options)
+public class BillerCatalogService(AppDbContext db, IOptions<BillerCatalogOptions> options) : IServiceLookup
 {
     private readonly BillerCatalogOptions _options = options.Value;
 
     // ---------- Billers ----------
-    public async Task<Biller> CreateBillerAsync(CreateBillerRequest r, Guid actorId)
+    public async Task<Biller> CreateBillerAsync(CreateBillerRequest r, Guid? actorId)
     {
         if (string.IsNullOrWhiteSpace(r.Reason))
             throw new CatalogValidationException("A reason is required for this change.");
 
-        if (string.IsNullOrWhiteSpace(r.Code) || string.IsNullOrWhiteSpace(r.Name)) //name and code required constraint
+        if (string.IsNullOrWhiteSpace(r.Code) || string.IsNullOrWhiteSpace(r.Name))
             throw new CatalogValidationException("Biller code and name are required.");
 
-        if (r.TimeoutSeconds <= 0) //time constraint
+        if (r.TimeoutSeconds <= 0)
             throw new CatalogValidationException("Timeout must be greater than 0.");
 
         var category = ParseEnum<BillerCategory>(r.Category, "category");
         var integration = ParseEnum<IntegrationType>(r.IntegrationType, "integration type");
 
         var code = r.Code.Trim().ToUpperInvariant();
-        if (await db.Billers.AnyAsync(b => b.Code == code)) //biller exists
+        if (await db.Billers.AnyAsync(b => b.Code == code))
             throw new CatalogConflictException($"Biller code {code} already exists.");
 
         var biller = new Biller
@@ -48,12 +50,13 @@ public class BillerCatalogService(AppDbContext db, IOptions<BillerCatalogOptions
         return biller;
     }
 
-    public async Task<Biller> UpdateBillerAsync(Guid id, UpdateBillerRequest r, Guid actorId)
+    public async Task<Biller> UpdateBillerAsync(Guid id, UpdateBillerRequest r, Guid? actorId)
     {
-        if (string.IsNullOrWhiteSpace(r.Reason)) //reason
+        if (string.IsNullOrWhiteSpace(r.Reason))
             throw new CatalogValidationException("A reason is required for this change.");
 
-        var biller = await db.Billers.FindAsync(id) ?? throw new CatalogNotFoundException("Biller not found.");
+        var biller = await db.Billers.FindAsync(id)
+            ?? throw new CatalogNotFoundException("Biller not found.");
 
         if (r.TimeoutSeconds <= 0)
             throw new CatalogValidationException("Timeout must be greater than 0.");
@@ -68,25 +71,27 @@ public class BillerCatalogService(AppDbContext db, IOptions<BillerCatalogOptions
         return biller;
     }
 
-    public async Task SetBillerActiveAsync(Guid id, SetActiveRequest r, Guid actorId)
+    public async Task SetBillerActiveAsync(Guid id, SetActiveRequest r, Guid? actorId)
     {
-        if (string.IsNullOrWhiteSpace(r.Reason)) //reason
+        if (string.IsNullOrWhiteSpace(r.Reason))
             throw new CatalogValidationException("A reason is required for this change.");
 
-        var biller = await db.Billers.FindAsync(id) ?? throw new CatalogNotFoundException("Biller not found.");
+        var biller = await db.Billers.FindAsync(id)
+            ?? throw new CatalogNotFoundException("Biller not found.");
 
         var old = Snapshot(biller);
         biller.IsActive = r.IsActive;
 
-        Audit(actorId, r.IsActive ? "ENABLE_BILLER" : "DISABLE_BILLER", "Biller", id, old, Snapshot(biller), r.Reason);
-        await db.SaveChangesAsync();
+        Audit(actorId, r.IsActive ? "ENABLE_BILLER" : "DISABLE_BILLER",
+            "Biller", id, old, Snapshot(biller), r.Reason);
 
+        await db.SaveChangesAsync();
     }
 
     // ---------- Services ----------
-    public async Task<BillerService> AddServiceAsync(Guid billerId, CreateServiceRequest r, Guid actorId)
+    public async Task<BillerService> AddServiceAsync(Guid billerId, CreateServiceRequest r, Guid? actorId)
     {
-        if (string.IsNullOrWhiteSpace(r.Reason)) //reason
+        if (string.IsNullOrWhiteSpace(r.Reason))
             throw new CatalogValidationException("A reason is required for this change.");
 
         if (!await db.Billers.AnyAsync(b => b.Id == billerId))
@@ -108,21 +113,26 @@ public class BillerCatalogService(AppDbContext db, IOptions<BillerCatalogOptions
         db.BillerServices.Add(service);
         db.ServiceInputFields.AddRange(ToFields(service.Id, r.Fields));
 
-        Audit(actorId, "ADD_SERVICE", "BillerService", service.Id, null, Snapshot(service, r.Fields), r.Reason);
+        Audit(actorId, "ADD_SERVICE", "BillerService", service.Id,
+            null, Snapshot(service, r.Fields), r.Reason);
+
         await db.SaveChangesAsync();
         return service;
     }
 
-    public async Task<BillerService> UpdateServiceAsync(Guid id, UpdateServiceRequest r, Guid actorId)
+    public async Task<BillerService> UpdateServiceAsync(Guid id, UpdateServiceRequest r, Guid? actorId)
     {
-        if (string.IsNullOrWhiteSpace(r.Reason)) //reason
+        if (string.IsNullOrWhiteSpace(r.Reason))
             throw new CatalogValidationException("A reason is required for this change.");
 
-        var service = await db.BillerServices.FindAsync(id) ?? throw new CatalogNotFoundException("Service not found.");
+        var service = await db.BillerServices.FindAsync(id)
+            ?? throw new CatalogNotFoundException("Service not found.");
 
         ValidateService(r.Name, r.MinAmount, r.MaxAmount, r.Fields);
 
-        var oldFields = await db.ServiceInputFields.Where(f => f.ServiceId == id).ToListAsync();
+        var oldFields = await db.ServiceInputFields
+            .Where(f => f.ServiceId == id)
+            .ToListAsync();
 
         var old = Snapshot(service, oldFields.Select(f =>
             new InputFieldDto(f.Name, f.FieldType.ToString(), f.IsRequired, f.DisplayOrder)).ToList());
@@ -130,44 +140,91 @@ public class BillerCatalogService(AppDbContext db, IOptions<BillerCatalogOptions
         service.Name = r.Name.Trim();
         service.MinAmount = r.MinAmount;
         service.MaxAmount = r.MaxAmount;
+
         db.ServiceInputFields.RemoveRange(oldFields);
         db.ServiceInputFields.AddRange(ToFields(id, r.Fields));
 
-        Audit(actorId, "EDIT_SERVICE", "BillerService", id, old, Snapshot(service, r.Fields), r.Reason);
+        Audit(actorId, "EDIT_SERVICE", "BillerService", id,
+            old, Snapshot(service, r.Fields), r.Reason);
+
         await db.SaveChangesAsync();
         return service;
     }
 
-    public async Task SetServiceActiveAsync(Guid id, SetActiveRequest r, Guid actorId)
+    public async Task SetServiceActiveAsync(Guid id, SetActiveRequest r, Guid? actorId)
     {
-        if (string.IsNullOrWhiteSpace(r.Reason)) //reason
+        if (string.IsNullOrWhiteSpace(r.Reason))
             throw new CatalogValidationException("A reason is required for this change.");
 
-        var service = await db.BillerServices.FindAsync(id) ?? throw new CatalogNotFoundException("Service not found.");
+        var service = await db.BillerServices.FindAsync(id)
+            ?? throw new CatalogNotFoundException("Service not found.");
 
         var old = Snapshot(service, null);
         service.IsActive = r.IsActive;
 
-        Audit(actorId, r.IsActive ? "ENABLE_SERVICE" : "DISABLE_SERVICE", "BillerService", id, old, Snapshot(service, null), r.Reason);
+        Audit(actorId, r.IsActive ? "ENABLE_SERVICE" : "DISABLE_SERVICE",
+            "BillerService", id, old, Snapshot(service, null), r.Reason);
+
         await db.SaveChangesAsync();
     }
 
-    // Helpers
+    // ---------- Helpers ----------
     private void ValidateService(string name, decimal min, decimal max, List<InputFieldDto> fields)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new CatalogValidationException("Service name is required.");
+
         if (min < _options.MinPayment || max > _options.MaxPayment)
             throw new CatalogValidationException(
                 $"Service range must be inside {_options.MinPayment}–{_options.MaxPayment} EGP.");
+
         if (min > max)
             throw new CatalogValidationException("Minimum amount cannot be above maximum amount.");
+
         if (fields is null || fields.Count == 0)
             throw new CatalogValidationException("At least one input field is required.");
+
         if (fields.Select(f => f.Name).Distinct().Count() != fields.Count)
             throw new CatalogValidationException("Input field names must be unique.");
+
         foreach (var f in fields)
             ParseEnum<InputFieldType>(f.FieldType, "input field type");
+    }
+
+    // Find service and link it to biller for PaymentOrchestrator
+    public async Task<ServiceInfo?> FindAsync(
+        Guid serviceId,
+        CancellationToken ct = default)
+    {
+        var result = await (
+            from service in db.BillerServices
+            join biller in db.Billers
+                on service.BillerId equals biller.Id
+            where service.Id == serviceId
+            select new
+            {
+                ServiceId = service.Id,
+                BillerId = biller.Id,
+                BillerCode = biller.Code,
+                Category = biller.Category,
+                IsActive = service.IsActive && biller.IsActive
+            }
+        ).FirstOrDefaultAsync(ct);
+
+        if (result is null)
+            return null;
+
+        return new ServiceInfo(
+            result.ServiceId,
+            result.BillerId,
+            result.BillerCode,
+            result.Category switch
+            {
+                BillerCategory.Mobile => "MobileTopUp",
+                _ => result.Category.ToString()
+            },
+            result.IsActive
+        );
     }
 
     private static T ParseEnum<T>(string value, string label) where T : struct, Enum =>
@@ -187,7 +244,6 @@ public class BillerCatalogService(AppDbContext db, IOptions<BillerCatalogOptions
             DisplayOrder = f.DisplayOrder
         });
 
-
     private static string Snapshot(Biller b) => JsonSerializer.Serialize(new
     {
         b.Code,
@@ -200,9 +256,15 @@ public class BillerCatalogService(AppDbContext db, IOptions<BillerCatalogOptions
     });
 
     private static string Snapshot(BillerService s, List<InputFieldDto>? fields) => JsonSerializer.Serialize(new
-    { s.Name, s.MinAmount, s.MaxAmount, s.IsActive, Fields = fields });
+    {
+        s.Name,
+        s.MinAmount,
+        s.MaxAmount,
+        s.IsActive,
+        Fields = fields
+    });
 
-    private void Audit(Guid actorId, string action, string entityType, Guid entityId,
+    private void Audit(Guid? actorId, string action, string entityType, Guid entityId,
         string? oldValue, string? newValue, string reason) =>
         db.AuditLogs.Add(new AuditLog
         {

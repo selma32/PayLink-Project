@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   build-test:
@@ -22,7 +23,7 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-        
+
     steps:
       - uses: actions/checkout@v4
 
@@ -39,8 +40,83 @@ jobs:
       - name: Lint (format check)
         run: dotnet format PayLink.slnx --verify-no-changes --no-restore
 
-      - name: Test
-        run: dotnet test PayLink.slnx --no-build -c Release
+      - name: Test (with coverage)
+        run: dotnet test PayLink.slnx --no-build -c Release --collect:"XPlat Code Coverage" --results-directory ./coverage
+
+      - name: Coverage report
+        run: |
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          dotnet tool install --global dotnet-reportgenerator-globaltool
+          reportgenerator -reports:"coverage/**/coverage.cobertura.xml" -targetdir:coverage-report -reporttypes:"Html;TextSummary;MarkdownSummaryGithub"
+          cat coverage-report/Summary.txt
+          cat coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage-report
 
       - name: Build Docker image
         run: docker build -t paylink-api .
+
+  deploy:
+    needs: build-test
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set the image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/paylink-api" >> "$GITHUB_ENV"
+
+      - name: Log in to the registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push the new image
+        run: |
+          docker build -t "$IMAGE:${{ github.sha }}" .
+          docker push "$IMAGE:${{ github.sha }}"
+
+      - name: Deploy the new version
+        run: PAYLINK_IMAGE="$IMAGE:${{ github.sha }}" docker compose up -d --no-build api
+      - name: Health check
+        id: health
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health; then
+              echo
+              echo "The new version is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs api
+          exit 1
+
+      - name: Mark the new image as the last good version
+        run: |
+          docker tag "$IMAGE:${{ github.sha }}" "$IMAGE:stable"
+          docker push "$IMAGE:stable"
+
+      - name: Roll back to the last good version
+        if: failure() && steps.health.outcome == 'failure'
+        run: |
+          if docker pull "$IMAGE:stable"; then
+            PAYLINK_IMAGE="$IMAGE:stable" docker compose up -d --no-build --force-recreate api
+            for i in $(seq 1 30); do
+              if curl -fsS http://localhost:8080/health; then
+                echo
+                echo "Rolled back to the last good version"
+                break
+              fi
+              sleep 2
+            done
+          else
+            echo "There is no earlier good version yet, nothing to roll back to"
+          fi
+          exit 1
