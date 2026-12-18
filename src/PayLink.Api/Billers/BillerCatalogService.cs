@@ -171,7 +171,7 @@ public class BillerCatalogService(AppDbContext db, IOptions<BillerCatalogOptions
             ParseEnum<InputFieldType>(f.FieldType, "input field type");
     }
 
-//Find service link it to biller and return to paymentOrchestrator
+    //Find service link it to biller and return to paymentOrchestrator
     public async Task<ServiceInfo?> FindAsync(
     Guid serviceId,
     CancellationToken ct = default)
