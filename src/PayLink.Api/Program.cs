@@ -8,6 +8,7 @@ using PayLink.Api.Payments;
 using PayLink.Api.Reconciliation;
 using PayLink.Api.Integrations;
 using PayLink.Api.Notifications;
+using PayLink.Api.Events;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -64,7 +65,11 @@ builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<FeeCalculator>(sp =>
     new FeeCalculator(sp.GetRequiredService<SettingsService>().LoadFeeSettings()));
 builder.Services.AddScoped<CommissionService>();
-
+builder.Services.AddSingleton<InProcessEventBus>();
+builder.Services.AddSingleton<IEventPublisher>(sp => sp.GetRequiredService<InProcessEventBus>());
+builder.Services.AddScoped<IPaymentNotifier, EventPaymentNotifier>();
+builder.Services.AddScoped<PaymentEventProcessor>();
+builder.Services.AddHostedService<PaymentEventConsumer>();
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
