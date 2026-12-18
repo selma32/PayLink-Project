@@ -64,7 +64,7 @@ builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
 builder.Services.AddScoped<PaymentOrchestrator>();
 builder.Services.AddScoped<DailyPaymentReportService>();
 builder.Services.AddScoped<PaymentService>();
-builder.Services.AddScoped<IBillerPayer, PayLink.Api.Payments.BillerPayer>();
+builder.Services.AddScoped<IBillerPayer, PayLink.Api.Integrations.BillerPayer>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<PaymentRequeryScheduler>();
 builder.Services.Configure<BillerCatalogOptions>(builder.Configuration.GetSection("BillerCatalog"));
