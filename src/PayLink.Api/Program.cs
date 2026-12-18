@@ -7,7 +7,7 @@ using PayLink.Api.Accounts;
 using PayLink.Api.Payments;
 using PayLink.Api.Reconciliation;
 using PayLink.Api.Integrations;
-
+using PayLink.Api.Notifications;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -41,6 +41,10 @@ builder.Services.Configure<FeeSettings>(
     builder.Configuration.GetSection("Fees"));
 
 builder.Services.AddScoped<SettingsService>();
+builder.Services.AddScoped<NotificationRetryService>();
+builder.Services.AddScoped<INotificationSender, SmsSender>();
+builder.Services.AddScoped<INotificationSender, PushSender>();
+builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<FeeCalculator>(sp =>
     new FeeCalculator(sp.GetRequiredService<SettingsService>().LoadFeeSettings()));
 builder.Services.AddScoped<CommissionService>();
