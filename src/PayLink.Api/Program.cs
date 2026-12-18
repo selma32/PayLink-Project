@@ -19,6 +19,7 @@ builder.Services.AddValidation();
 builder.Services.AddScoped<BillerCatalogService>();
 builder.Services.AddScoped<BillerCatalogQueryService>();
 builder.Services.AddScoped<PaymentSearchService>();
+builder.Services.AddScoped<IRegistrationService, RegistrationService>();
 
 builder.Services.AddHttpClient<ElectroCoClient>(client =>
 {
@@ -130,6 +131,26 @@ app.MapGet("/weatherforecast", () =>
 .WithName("GetWeatherForecast");
 
 app.MapGet("/health", () => Results.Ok("healthy"));
+app.MapPost("/api/accounts/register",
+    async (RegisterRequest request, IRegistrationService service) =>
+    {
+        try
+        {
+            var result = await service.RegisterAsync(request);
+
+            return Results.Created(
+                $"/api/accounts/{result.CustomerId}",
+                result);
+        }
+        catch (AccountValidationException ex)
+        {
+            return Results.BadRequest(ex.Errors);
+        }
+        catch (AccountConflictException ex)
+        {
+            return Results.Conflict(new { message = ex.Message });
+        }
+    });
 app.MapGet("/support/payments/{reference}", async (string reference, PaymentSearchService search) =>
 {
     var details = await search.FindByReferenceAsync(reference);
