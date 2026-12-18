@@ -1,6 +1,6 @@
 namespace PayLink.Api.Notifications;
 
-public class NotificationRetryService
+public class NotificationRetryService(IReadOnlyList<TimeSpan>? delays = null, Action<TimeSpan>? wait = null)
 {
     private const int MaxRetries = 3;
 
@@ -12,8 +12,15 @@ public class NotificationRetryService
             {
                 return NotificationStatus.Delivered;
             }
+
+            if (attempt < MaxRetries)
+            {
+                wait?.Invoke(DelayBeforeRetry(attempt));
+            }
         }
 
         return NotificationStatus.Undelivered;
     }
+    private TimeSpan DelayBeforeRetry(int attempt)
+    => delays is not null && attempt < delays.Count ? delays[attempt] : TimeSpan.Zero;
 }

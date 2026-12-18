@@ -211,4 +211,44 @@ public class NotificationServiceTests : IAsyncLifetime
     public async Task An_unknown_payment_is_an_error()
         => await Assert.ThrowsAsync<InvalidOperationException>(
             () => NewService().NotifyPaymentAsync(Guid.NewGuid(), NotificationTemplate.PaymentCompleted));
+
+    private static readonly TimeSpan[] Delays =
+    [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)];
+
+    [Fact]
+    public void SendWithRetry_WaitsBeforeEachRetry_ButNotAfterTheLastFailure()
+    {
+        var waits = new List<TimeSpan>();
+        var service = new NotificationRetryService(Delays, waits.Add);
+
+        var result = service.SendWithRetry(() => false);
+
+        Assert.Equal(NotificationStatus.Undelivered, result);
+        Assert.Equal(Delays, waits.ToArray());
+    }
+
+    [Fact]
+    public void SendWithRetry_DoesNotWait_WhenTheFirstAttemptSucceeds()
+    {
+        var waits = new List<TimeSpan>();
+        var service = new NotificationRetryService(Delays, waits.Add);
+
+        var result = service.SendWithRetry(() => true);
+
+        Assert.Equal(NotificationStatus.Delivered, result);
+        Assert.Empty(waits);
+    }
+
+    [Fact]
+    public void SendWithRetry_StopsWaiting_OnceARetrySucceeds()
+    {
+        var waits = new List<TimeSpan>();
+        var service = new NotificationRetryService(Delays, waits.Add);
+        var attempts = 0;
+
+        var result = service.SendWithRetry(() => ++attempts == 3);
+
+        Assert.Equal(NotificationStatus.Delivered, result);
+        Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)], waits.ToArray());
+    }
 }
