@@ -62,4 +62,53 @@ public class PaymentRepository : IPaymentRepository
                      p.CustomerId == customerId,
                 cancellationToken);
     }
+
+    // Retrieves payment statistics for the specified UTC date range.
+    public async Task<DailyPaymentTotals> GetDailyTotalsAsync(
+        DateTime startUtc,
+        DateTime endUtc,
+        CancellationToken cancellationToken = default)
+    {
+        // Select payments created within the requested date range.
+        var payments = _db.Payments
+            .Where(p => p.CreatedAt >= startUtc &&
+                        p.CreatedAt < endUtc);
+
+        // Aggregate payment counts and successful payment amounts.
+        var totals = await payments
+            .GroupBy(p => 1)
+            .Select(g => new DailyPaymentTotals
+            {
+                TotalPayments = g.Count(),
+
+                SuccessfulPayments = g.Count(
+                    p => p.Status == PaymentState.Completed),
+
+                FailedPayments = g.Count(
+                    p => p.Status == PaymentState.Failed ||
+                         p.Status == PaymentState.Rejected ||
+                         p.Status == PaymentState.Refunded),
+
+                PendingPayments = g.Count(
+                    p => p.Status == PaymentState.Initiated ||
+                         p.Status == PaymentState.FundsHeld ||
+                         p.Status == PaymentState.SentToBiller ||
+                         p.Status == PaymentState.Unknown),
+
+                TotalBillAmount = g
+                    .Where(p => p.Status == PaymentState.Completed)
+                    .Sum(p => (decimal?)p.BillAmount) ?? 0m,
+
+                TotalFees = g
+                    .Where(p => p.Status == PaymentState.Completed)
+                    .Sum(p => (decimal?)p.FeeAmount) ?? 0m,
+
+                TotalAmount = g
+                    .Where(p => p.Status == PaymentState.Completed)
+                    .Sum(p => (decimal?)p.TotalAmount) ?? 0m
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return totals ?? new DailyPaymentTotals();
+    }
 }

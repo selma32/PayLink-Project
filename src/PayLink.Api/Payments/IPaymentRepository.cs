@@ -18,4 +18,10 @@ public interface IPaymentRepository
         Guid customerId,
         CancellationToken cancellationToken = default);
 
+    // Retrieves daily payment totals for the admin report.
+    Task<DailyPaymentTotals> GetDailyTotalsAsync(
+        DateTime startUtc,
+        DateTime endUtc,
+        CancellationToken cancellationToken = default);
+
 }

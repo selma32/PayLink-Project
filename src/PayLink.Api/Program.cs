@@ -57,6 +57,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
 builder.Services.AddScoped<PaymentOrchestrator>();
+builder.Services.AddScoped<DailyPaymentReportService>();
 builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<IBillerPayer, BillerPayer>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -127,6 +128,7 @@ app.MapNotificationAdmin();
 app.MapTopUpNetCallback();
 app.MapPaymentInquiryEndpoints();
 app.MapPaymentEndpoints();
+app.MapDailyPaymentReportEndpoints();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
