@@ -11,10 +11,13 @@ using PayLink.Api.Notifications;
 using PayLink.Api.Events;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
 builder.Services.AddValidation();
 builder.Services.AddScoped<BillerCatalogService>();
 builder.Services.AddScoped<BillerCatalogQueryService>();
+builder.Services.AddScoped<PaymentSearchService>();
 
 builder.Services.AddHttpClient<ElectroCoClient>(client =>
 {
@@ -116,6 +119,13 @@ app.MapGet("/weatherforecast", () =>
 .WithName("GetWeatherForecast");
 
 app.MapGet("/health", () => Results.Ok("healthy"));
+app.MapGet("/support/payments/{reference}", async (string reference, PaymentSearchService search) =>
+{
+    var details = await search.FindByReferenceAsync(reference);
+    return details is null
+        ? Results.NotFound(new { message = "No payment was found with this reference." })
+        : Results.Ok(details);
+});
 app.MapGet("/test/electroco/{meterNumber}", async (
     string meterNumber,
     ElectroCoClient client) =>
