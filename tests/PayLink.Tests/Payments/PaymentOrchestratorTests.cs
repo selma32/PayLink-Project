@@ -204,7 +204,7 @@ public class PaymentOrchestratorTests
         Assert.Equal(1, h.Notifier.Completed);
         Assert.Equal(1, h.Biller.Calls);
     }
-        [Fact]
+    [Fact]
     public async Task Promotional_biller_pays_no_fee_during_the_promotion()
     {
         var h = new Harness();

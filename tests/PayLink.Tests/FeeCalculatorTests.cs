@@ -148,7 +148,7 @@ public class FeeCalculatorTests
 
         Assert.Equal(decimal.Parse(expected), fee);
     }
-        [Fact]
+    [Fact]
     public void CalculateFee_PromotionalBillerCode_IgnoresCase()
     {
         var calculator = new FeeCalculator(new FeeSettings

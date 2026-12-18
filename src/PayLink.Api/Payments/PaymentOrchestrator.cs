@@ -48,7 +48,7 @@ public class PaymentOrchestrator(
             service.FeeType,
             request.BillAmount,
             service.BillerCode,
-            clock.GetUtcNow().UtcDateTime);
+            CairoNow());
 
         var payment = paymentService.CreatePayment(request, fee);
 
@@ -208,7 +208,22 @@ public class PaymentOrchestrator(
                 break;
         }
     }
-
+    // The promotion dates are Cairo calendar days. If the time zone is missing
+    // (some minimal container images), fall back to UTC instead of failing the payment.
+    private DateTime CairoNow()
+    {
+        var utc = clock.GetUtcNow();
+        try
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(
+                OperatingSystem.IsWindows() ? "Egypt Standard Time" : "Africa/Cairo");
+            return TimeZoneInfo.ConvertTime(utc, zone).DateTime;
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return utc.UtcDateTime;
+        }
+    }
     private Payment Reject(
         Payment payment,
         string eventName,
