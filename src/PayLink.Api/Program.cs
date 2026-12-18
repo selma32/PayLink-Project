@@ -31,14 +31,9 @@ builder.Services.AddScoped<ReconciliationProcessor>();
 builder.Services.Configure<FeeSettings>(
     builder.Configuration.GetSection("Fees"));
 
-builder.Services.AddScoped<FeeCalculator>(serviceProvider =>
-{
-    var settings = serviceProvider
-        .GetRequiredService<IOptionsMonitor<FeeSettings>>()
-        .CurrentValue;
-
-    return new FeeCalculator(settings);
-});
+builder.Services.AddScoped<SettingsService>();
+builder.Services.AddScoped<FeeCalculator>(sp =>
+    new FeeCalculator(sp.GetRequiredService<SettingsService>().LoadFeeSettings()));
 builder.Services.AddScoped<CommissionService>();
 
 // Add services to the container.
@@ -48,6 +43,7 @@ builder.Services.AddOpenApi();
 var app = builder.Build();
 app.MapBillerCatalogCustomer();
 app.MapBillerCatalogAdmin();
+app.MapFeeAdmin();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
