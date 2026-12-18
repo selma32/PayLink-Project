@@ -668,4 +668,114 @@ public class PaymentOrchestratorTests
         Assert.Equal(2, notifier.Completed);
         Assert.Equal(1, notifier.Processing);
     }
+    //Verifies daily payment counts and financial totals.
+    [Fact]
+    public async Task Daily_totals_include_correct_status_counts_and_completed_amounts()
+    {
+        // Arrange
+        var repository = new InMemoryPaymentRepository();
+
+        var startUtc = new DateTime(
+            2026, 12, 18, 0, 0, 0, DateTimeKind.Utc);
+
+        var endUtc = startUtc.AddDays(1);
+
+        // Creates payments with different statuses on the same day.
+        repository.Add(new Payment
+        {
+            Reference = "DAILY-001",
+            CustomerId = Guid.NewGuid(),
+            ServiceId = Guid.NewGuid(),
+            IdempotencyKey = "daily-1",
+            RequestHash = "hash-1",
+            BillAmount = 100m,
+            FeeAmount = 2.50m,
+            TotalAmount = 102.50m,
+            Status = PaymentState.Completed,
+            CreatedAt = startUtc.AddHours(2)
+        });
+
+        repository.Add(new Payment
+        {
+            Reference = "DAILY-002",
+            CustomerId = Guid.NewGuid(),
+            ServiceId = Guid.NewGuid(),
+            IdempotencyKey = "daily-2",
+            RequestHash = "hash-2",
+            BillAmount = 200m,
+            FeeAmount = 2.50m,
+            TotalAmount = 202.50m,
+            Status = PaymentState.Completed,
+            CreatedAt = startUtc.AddHours(4)
+        });
+
+        repository.Add(new Payment
+        {
+            Reference = "DAILY-003",
+            CustomerId = Guid.NewGuid(),
+            ServiceId = Guid.NewGuid(),
+            IdempotencyKey = "daily-3",
+            RequestHash = "hash-3",
+            BillAmount = 300m,
+            FeeAmount = 2.50m,
+            TotalAmount = 302.50m,
+            Status = PaymentState.Refunded,
+            CreatedAt = startUtc.AddHours(6)
+        });
+
+        repository.Add(new Payment
+        {
+            Reference = "DAILY-004",
+            CustomerId = Guid.NewGuid(),
+            ServiceId = Guid.NewGuid(),
+            IdempotencyKey = "daily-4",
+            RequestHash = "hash-4",
+            BillAmount = 400m,
+            FeeAmount = 2.50m,
+            TotalAmount = 402.50m,
+            Status = PaymentState.Unknown,
+            CreatedAt = startUtc.AddHours(8)
+        });
+
+        // Act
+        var totals = await repository.GetDailyTotalsAsync(
+            startUtc,
+            endUtc);
+
+        // Assert
+        Assert.Equal(4, totals.TotalPayments);
+        Assert.Equal(2, totals.SuccessfulPayments);
+        Assert.Equal(1, totals.FailedPayments);
+        Assert.Equal(1, totals.PendingPayments);
+
+        // Financial totals include completed payments only.
+        Assert.Equal(300m, totals.TotalBillAmount);
+        Assert.Equal(5m, totals.TotalFees);
+        Assert.Equal(305m, totals.TotalAmount);
+    }
+
+    //Verifies that an empty day returns zero totals.
+    [Fact]
+    public async Task Daily_totals_return_zero_when_no_payments_exist()
+    {
+        // Arrange
+        var repository = new InMemoryPaymentRepository();
+
+        var startUtc = new DateTime(
+            2026, 12, 18, 0, 0, 0, DateTimeKind.Utc);
+
+        // Act
+        var totals = await repository.GetDailyTotalsAsync(
+            startUtc,
+            startUtc.AddDays(1));
+
+        // Assert
+        Assert.Equal(0, totals.TotalPayments);
+        Assert.Equal(0, totals.SuccessfulPayments);
+        Assert.Equal(0, totals.FailedPayments);
+        Assert.Equal(0, totals.PendingPayments);
+        Assert.Equal(0m, totals.TotalBillAmount);
+        Assert.Equal(0m, totals.TotalFees);
+        Assert.Equal(0m, totals.TotalAmount);
+    }
 }

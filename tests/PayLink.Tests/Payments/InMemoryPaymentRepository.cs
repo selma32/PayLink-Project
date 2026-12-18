@@ -46,4 +46,45 @@ public class InMemoryPaymentRepository : IPaymentRepository
         return Task.FromResult(payment);
     }
 
+    // Retrieves daily payment statistics from the in-memory payments.
+    public Task<DailyPaymentTotals> GetDailyTotalsAsync(
+        DateTime startUtc,
+        DateTime endUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var payments = _payments.Values
+            .Where(p => p.CreatedAt >= startUtc &&
+                        p.CreatedAt < endUtc)
+            .ToList();
+        var successfulPayments = payments
+            .Where(p => p.Status == PaymentState.Completed)
+            .ToList();
+
+        var totals = new DailyPaymentTotals
+        {
+            TotalPayments = payments.Count,
+
+            SuccessfulPayments = successfulPayments.Count,
+
+            FailedPayments = payments.Count(p =>
+                p.Status == PaymentState.Failed ||
+                p.Status == PaymentState.Rejected ||
+                p.Status == PaymentState.Refunded),
+
+            PendingPayments = payments.Count(p =>
+                p.Status == PaymentState.Initiated ||
+                p.Status == PaymentState.FundsHeld ||
+                p.Status == PaymentState.SentToBiller ||
+                p.Status == PaymentState.Unknown),
+
+            TotalBillAmount = successfulPayments.Sum(p => p.BillAmount),
+
+            TotalFees = successfulPayments.Sum(p => p.FeeAmount),
+
+            TotalAmount = successfulPayments.Sum(p => p.TotalAmount)
+        };
+
+        return Task.FromResult(totals);
+    }
+
 }
