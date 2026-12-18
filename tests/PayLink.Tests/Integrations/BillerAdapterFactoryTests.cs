@@ -2,6 +2,8 @@ using PayLink.Api.Billers;
 using PayLink.Api.Integrations;
 using Xunit;
 
+namespace PayLink.Tests.Integrations;
+
 public class BillerAdapterFactoryTests
 {
     private class FakeAdapter : IBillerAdapter
@@ -48,4 +50,6 @@ public class BillerAdapterFactoryTests
 
         Assert.Throws<NotSupportedException>(() => factory.GetAdapter(biller));
     }
+
+    
 }

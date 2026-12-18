@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace PayLink.Api.Integrations;
 
 public class ElectroCoClient
@@ -13,6 +15,14 @@ public class ElectroCoClient
     {
         try
         {
+            var response = await _http.GetAsync($"/bills/{Uri.EscapeDataString(meterNumber)}", ct);
+
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return new BillerResult(BillerOutcome.NotFound, Reason: "Bill not found");
+
+            if (!response.IsSuccessStatusCode)
+                return new BillerResult(BillerOutcome.Failed, Reason: $"HTTP {(int)response.StatusCode}");
+
             var bill = await _http.GetFromJsonAsync<ElectroCoBillResponse>(
                 $"/bills/{Uri.EscapeDataString(meterNumber)}", ct
             );
@@ -33,6 +43,9 @@ public class ElectroCoClient
                 new ElectroCoPaymentRequest(paymentReference, meterNumber, amount), ct
                 );
 
+            if ((int)response.StatusCode is >= 400 and < 500)
+                return new BillerResult(BillerOutcome.Refused, Reason: $"HTTP {(int)response.StatusCode}");
+
             if (!response.IsSuccessStatusCode)
                 return new BillerResult(BillerOutcome.Refused, Reason: $"HTTP {(int)response.StatusCode}");
 
@@ -48,11 +61,13 @@ public class ElectroCoClient
         try
         {
             var response = await _http.GetAsync($"/payments/{Uri.EscapeDataString(paymentReference)}", ct);
-            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            if (response.StatusCode == HttpStatusCode.NotFound)
                 return new BillerResult(BillerOutcome.Refused, Reason: "Payment not found at biller");
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode)
+                return new BillerResult(BillerOutcome.Timeout, Reason: $"HTTP {(int)response.StatusCode}");
+
             var body = await response.Content.ReadFromJsonAsync<ElectroCoPaymentResponse>(cancellationToken: ct);
-            return new BillerResult(BillerOutcome.Success, BillerPaymentRef: body?.ReceiptId);
+            return MapStatus(body, null);
         }
         catch (OperationCanceledException) { return new BillerResult(BillerOutcome.Timeout); }
         catch (HttpRequestException) { return new BillerResult(BillerOutcome.Failed); }
@@ -61,6 +76,14 @@ public class ElectroCoClient
     private record ElectroCoBillResponse(string MeterNumber, decimal Amount, string Currency);
     private record ElectroCoPaymentRequest(string Reference, string MeterNumber, decimal Amount);
     private record ElectroCoPaymentResponse(string ReceiptId, string Status);
+
+    private static BillerResult MapStatus(ElectroCoPaymentResponse? body, decimal? amount) =>
+    body?.Status?.ToUpperInvariant() switch
+    {
+        "PAID" or "SUCCESS" => new BillerResult(BillerOutcome.Success, amount, "EGP", body.ReceiptId),
+        "REFUSED" or "FAILED" => new BillerResult(BillerOutcome.Refused, Reason: body.Status),
+        _ => new BillerResult(BillerOutcome.Timeout, Reason: "Unclear biller status") // unknown => stay Unknown
+    };
 
 }
 
