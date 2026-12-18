@@ -16,6 +16,7 @@ using PayLink.Api.Fraud;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
+builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 
 builder.Services.AddValidation();
 builder.Services.AddScoped<BillerCatalogService>();
@@ -29,11 +30,13 @@ builder.Services.AddScoped<IRefundService, RefundService>();
 builder.Services.AddScoped<IAccountBlocker, AccountBlocker>();
 
 //ElectroCo
+builder.Services.Configure<ElectroCoOptions>(builder.Configuration.GetSection("Billers:ElectroCo"));
+builder.Services.AddTransient<ElectroCoSigningHandler>();
 builder.Services.AddHttpClient<ElectroCoClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["Billers:ElectroCo:BaseUrl"]!);
     client.Timeout = TimeSpan.FromSeconds(10);
-});
+}).AddHttpMessageHandler<ElectroCoSigningHandler>();
 builder.Services.AddScoped<IBillerAdapter, ElectroCoAdapter>();
 builder.Services.AddScoped<ITopupService, TopupService>();
 
