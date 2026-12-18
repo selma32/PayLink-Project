@@ -256,7 +256,7 @@ public class AppDbContext : DbContext
             e.Property(x => x.ToStatus).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Event).HasMaxLength(50);
             e.Property(x => x.Detail).HasMaxLength(300);
-            e.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Payment>().WithMany(p => p.History).HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
         });
 
         // ----- commissions -----

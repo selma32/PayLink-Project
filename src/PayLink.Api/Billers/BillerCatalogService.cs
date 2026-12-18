@@ -2,10 +2,11 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PayLink.Api.Data;
+using PayLink.Api.Payments;
 
 namespace PayLink.Api.Billers;
 
-public class BillerCatalogService(AppDbContext db, IOptions<BillerCatalogOptions> options)
+public class BillerCatalogService(AppDbContext db, IOptions<BillerCatalogOptions> options) : IServiceLookup
 {
     private readonly BillerCatalogOptions _options = options.Value;
 
@@ -168,6 +169,42 @@ public class BillerCatalogService(AppDbContext db, IOptions<BillerCatalogOptions
             throw new CatalogValidationException("Input field names must be unique.");
         foreach (var f in fields)
             ParseEnum<InputFieldType>(f.FieldType, "input field type");
+    }
+
+    //Find service link it to biller and return to paymentOrchestrator
+    public async Task<ServiceInfo?> FindAsync(
+    Guid serviceId,
+    CancellationToken ct = default)
+    {
+        var result = await (
+            from service in db.BillerServices
+            join biller in db.Billers
+                on service.BillerId equals biller.Id
+            where service.Id == serviceId
+            select new
+            {
+                ServiceId = service.Id,
+                BillerId = biller.Id,
+                BillerCode = biller.Code,
+                Category = biller.Category,
+                IsActive = service.IsActive && biller.IsActive
+            }
+        ).FirstOrDefaultAsync(ct);
+
+        if (result is null)
+            return null;
+
+        return new ServiceInfo(
+            result.ServiceId,
+            result.BillerId,
+            result.BillerCode,
+            result.Category switch
+            {
+                BillerCategory.Mobile => "MobileTopUp",
+                _ => result.Category.ToString()
+            },
+            result.IsActive
+        );
     }
 
     private static T ParseEnum<T>(string value, string label) where T : struct, Enum =>
