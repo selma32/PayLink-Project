@@ -1,6 +1,6 @@
 namespace PayLink.Api.Notifications;
 
-public class NotificationRetryService
+public class NotificationRetryService(IReadOnlyList<TimeSpan>? delays = null, Action<TimeSpan>? wait = null)
 {
     private const int MaxRetries = 3;
 
