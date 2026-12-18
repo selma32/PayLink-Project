@@ -5,7 +5,7 @@ namespace PayLink.Api.Reconciliation;
 
 public class ReconciliationService
 {
-        
+
     public IReadOnlyList<ReconciliationDifference> Compare(
         Guid settlementFileId,
         IEnumerable<Payment> payments,
@@ -28,11 +28,11 @@ public class ReconciliationService
             if (!paymentByReference.TryGetValue(
                     entry.PaymentReference, out var matchingPayment))
             {
-               differences.Add(CreateDifference(
-                settlementFileId,
-                paymentId: null,
-                settlementEntryId: entry.Id,
-                DifferenceType.UnknownEntry));
+                differences.Add(CreateDifference(
+                 settlementFileId,
+                 paymentId: null,
+                 settlementEntryId: entry.Id,
+                 DifferenceType.UnknownEntry));
 
                 continue;
             }
@@ -105,25 +105,25 @@ public class ReconciliationService
         return differences;
     }
 
-        private static ReconciliationDifference CreateDifference(
-        Guid settlementFileId,
-        Guid? paymentId,
-        Guid? settlementEntryId,
-        DifferenceType differenceType)
-        {
+    private static ReconciliationDifference CreateDifference(
+    Guid settlementFileId,
+    Guid? paymentId,
+    Guid? settlementEntryId,
+    DifferenceType differenceType)
+    {
         return new ReconciliationDifference
-            {
-                Id = Guid.NewGuid(),
-                SettlementFileId = settlementFileId,
-                PaymentId = paymentId,
-                SettlementEntryId = settlementEntryId,
-                DifferenceType = differenceType
-            };
-        }
+        {
+            Id = Guid.NewGuid(),
+            SettlementFileId = settlementFileId,
+            PaymentId = paymentId,
+            SettlementEntryId = settlementEntryId,
+            DifferenceType = differenceType
+        };
+    }
 
 
 
 
 
-    
+
 }
