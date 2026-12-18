@@ -13,4 +13,5 @@ public class InMemoryPaymentRepository : IPaymentRepository
 
     public void Add(Payment payment)
         => _payments[(payment.CustomerId, payment.IdempotencyKey)] = payment;
+    public void Update(Payment payment) { }
 }
