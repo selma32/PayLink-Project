@@ -57,7 +57,10 @@ builder.Services.Configure<FeeSettings>(
     builder.Configuration.GetSection("Fees"));
 
 builder.Services.AddScoped<SettingsService>();
-builder.Services.AddScoped<NotificationRetryService>();
+builder.Services.AddScoped(_ => new NotificationRetryService(
+    [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)],
+    Thread.Sleep));
+builder.Services.AddScoped<NotificationQueryService>();
 builder.Services.AddScoped<INotificationSender, SmsSender>();
 builder.Services.AddScoped<INotificationSender, PushSender>();
 builder.Services.AddScoped<NotificationService>();
@@ -78,6 +81,7 @@ app.MapBillerCatalogCustomer();
 app.MapBillerCatalogAdmin();
 app.MapFeeAdmin();
 app.MapReconciliationAdmin();
+app.MapNotificationAdmin();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
