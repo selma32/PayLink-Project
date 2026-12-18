@@ -145,3 +145,24 @@ Tool and model: claude.ai (Claude Sonnet 5.5)\
 Prompt: merge origin/main into my branch before opening the pull request\
 Summary of answer: the command git merge origin/main, with no warning about the editor\
 Verdict & why: Fixed. Git opened vim for the merge message and the next commands were pasted into it, so the merge commit message contained those commands. Set core.editor to notepad, finished the merge with --no-edit and amended the message before pushing.
+
+
+
+## 15
+Date: 18-Dec-2026\
+Author: Sohila maher\
+Stage: Implementation\
+Tool and model: claude.ai (Claude Sonnet 5.5)\
+Prompt: Person A task 12: refund request of a completed payment and its approval by support, a separate record with ledger entries, the payment stays Completed. Use the same style as the verification feature.\
+Summary of answer: RefundService (request, approve, reject, list pending), RefundEndpoints and 10 integration tests. Approve writes one ledger transaction of three Refund entries that add up to zero (customer, biller, fee income), locks the wallet, and writes an audit record.\
+Verdict & why: Accepted after testing. I read the code against US-27 (scenarios 1 to 6, Q33 and Q34) and all 335 tests passed. I checked that the full amount including the fee goes back and that two approvals at the same moment refund only once.
+
+
+## 16
+Date: 18-Dec-2026\
+Author: Sohila maher\
+Stage: Implementation\
+Tool and model: claude.ai (Claude Sonnet 5.5)\
+Prompt: how do I prove that adding the dummy biller changed only the integration module (hard case 8)\
+Summary of answer: use git log --stat on the adapter file as the evidence that only one file changed.\
+Verdict & why: Fixed. With a file path, git log --stat only lists the files that match that path, so it hid the test file in the same commit. I ran git show --stat on the commit instead and it showed two files (the adapter and its test), and the report note lists both.
