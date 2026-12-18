@@ -35,7 +35,6 @@ builder.Services.AddHttpClient<ElectroCoClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 builder.Services.AddScoped<IBillerAdapter, ElectroCoAdapter>();
-builder.Services.AddScoped<ITopupService, TopupService>();
 
 //AquaCo
 builder.Services.AddHttpClient<AquaCoClient>(client =>
@@ -63,7 +62,6 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
 builder.Services.AddScoped<PaymentOrchestrator>();
 builder.Services.AddScoped<DailyPaymentReportService>();
-builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<IBillerPayer, PayLink.Api.Payments.BillerPayer>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<PaymentRequeryScheduler>();
@@ -74,8 +72,6 @@ builder.Services.AddScoped<FraudHandler>(sp =>
     FraudChainBuilder.Build(
         sp.GetRequiredService<IOptions<FraudSettings>>().Value,
         sp.GetRequiredService<IAccountBlocker>()));
-builder.Services.Configure<BillerCatalogOptions>(
-    builder.Configuration.GetSection("BillerCatalog"));
 builder.Services.AddScoped<AuditWriter>();
 builder.Services.AddScoped<IWalletService, WalletService>();
 builder.Services.AddScoped<ReconciliationService>();
@@ -88,13 +84,6 @@ builder.Services.AddScoped<IServiceLookup>(sp => sp.GetRequiredService<BillerCat
 
 
 builder.Services.AddScoped<IFraudContextProvider, FraudContextProvider>();
-builder.Services.Configure<FraudSettings>(
-    builder.Configuration.GetSection("Fraud"));
-
-builder.Services.AddScoped<FraudHandler>(sp =>
-    FraudChainBuilder.Build(
-        sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<FraudSettings>>().Value,
-        sp.GetRequiredService<IAccountBlocker>()));
 builder.Services.Configure<FeeSettings>(builder.Configuration.GetSection("Fees"));
 
 builder.Services.AddScoped<SettingsService>();
@@ -118,8 +107,6 @@ builder.Services.AddHostedService<PaymentEventConsumer>();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
-builder.Services.AddSingleton(TimeProvider.System);
-
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
@@ -141,27 +128,6 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
-
-app.UseHttpsRedirection();
-
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast = Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
 
 app.MapGet("/health", () => Results.Ok("healthy"));
 app.MapPost("/api/accounts/register",
@@ -190,13 +156,6 @@ app.MapGet("/support/payments/{reference}", async (string reference, PaymentSear
     return details is null
         ? Results.NotFound(new { message = "No payment was found with this reference." })
         : Results.Ok(details);
-});
-app.MapGet("/test/electroco/{meterNumber}", async (
-    string meterNumber,
-    ElectroCoClient client) =>
-{
-    var result = await client.InquireAsync(meterNumber);
-    return Results.Ok(result);
 });
 
 app.MapPost("/api/topups", async (TopupApiRequest body, HttpRequest http, ITopupService topups) =>
@@ -308,9 +267,3 @@ app.MapPost("/api/verification-requests/{requestId:guid}/reject",
     catch (VerificationException ex) { return ToResult(ex); }
 });
 app.Run();
-
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
