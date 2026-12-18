@@ -1,6 +1,7 @@
 using PayLink.Api.Fees;
 using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
 using PayLink.Api.Data;
 using PayLink.Api.Billers;
 using PayLink.Api.Accounts;
@@ -21,6 +22,11 @@ builder.Services.AddScoped<BillerCatalogService>();
 builder.Services.AddScoped<BillerCatalogQueryService>();
 builder.Services.AddScoped<BillerAdapterFactory>();
 builder.Services.AddScoped<PaymentSearchService>();
+builder.Services.AddScoped<IRegistrationService, RegistrationService>();
+builder.Services.AddScoped<IWalletQueryService, WalletQueryService>();
+builder.Services.AddScoped<IVerificationService, VerificationService>();
+builder.Services.AddScoped<IRefundService, RefundService>();
+builder.Services.AddScoped<IAccountBlocker, AccountBlocker>();
 
 //ElectroCo
 builder.Services.AddHttpClient<ElectroCoClient>(client =>
@@ -38,7 +44,6 @@ builder.Services.AddHttpClient<AquaCoClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 builder.Services.AddScoped<IBillerAdapter, AquaCoAdapter>();
-builder.Services.AddScoped<IBillerPayer, BillerPayer>();
 
 //TopUpNet
 builder.Services.AddScoped<TopUpNetCallbackHandler>();
@@ -52,13 +57,14 @@ builder.Services.AddHttpClient<TopUpNetClient>(client =>
 });
 builder.Services.AddScoped<ITopupService, TopupService>();
 builder.Services.AddScoped<IBillerAdapter, TopUpNetAdapter>();
-
+builder.Services.AddBillerAdapters();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
 builder.Services.AddScoped<PaymentOrchestrator>();
 builder.Services.AddScoped<DailyPaymentReportService>();
 builder.Services.AddScoped<PaymentService>();
+builder.Services.AddScoped<IBillerPayer, PayLink.Api.Payments.BillerPayer>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<PaymentRequeryScheduler>();
 builder.Services.Configure<BillerCatalogOptions>(builder.Configuration.GetSection("BillerCatalog"));
@@ -120,6 +126,7 @@ using (var scope = app.Services.CreateScope())
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
 }
 app.MapBillerCatalogCustomer();
+app.MapRefundEndpoints();
 app.MapBillerCatalogAdmin();
 app.MapFeeAdmin();
 app.MapReconciliationAdmin();
@@ -157,6 +164,26 @@ app.MapGet("/weatherforecast", () =>
 .WithName("GetWeatherForecast");
 
 app.MapGet("/health", () => Results.Ok("healthy"));
+app.MapPost("/api/accounts/register",
+    async (RegisterRequest request, IRegistrationService service) =>
+    {
+        try
+        {
+            var result = await service.RegisterAsync(request);
+
+            return Results.Created(
+                $"/api/accounts/{result.CustomerId}",
+                result);
+        }
+        catch (AccountValidationException ex)
+        {
+            return Results.BadRequest(ex.Errors);
+        }
+        catch (AccountConflictException ex)
+        {
+            return Results.Conflict(new { message = ex.Message });
+        }
+    });
 app.MapGet("/support/payments/{reference}", async (string reference, PaymentSearchService search) =>
 {
     var details = await search.FindByReferenceAsync(reference);
@@ -186,6 +213,100 @@ app.MapPost("/api/topups", async (TopupApiRequest body, HttpRequest http, ITopup
 });
 
 
+// Simulated login: the caller says who they are in a header. A real system would use a token.
+static bool TryGetCaller(HttpRequest http, out Guid caller)
+    => Guid.TryParse(http.Headers["X-User-Id"].ToString(), out caller);
+
+app.MapGet("/api/customers/{customerId:guid}/wallet",
+    async (Guid customerId, HttpRequest http, IWalletQueryService wallets) =>
+{
+    if (!TryGetCaller(http, out var caller)) return Results.StatusCode(StatusCodes.Status401Unauthorized);
+    if (caller != customerId) return Results.StatusCode(StatusCodes.Status403Forbidden);   // US-3 scenario 5
+
+    var summary = await wallets.GetSummaryAsync(customerId);
+    if (summary is null) return Results.NotFound(new { error = "This customer has no wallet." });
+
+    // two decimal places as text: JSON numbers would drop the trailing zero (147.5)
+    return Results.Ok(new
+    {
+        walletId = summary.WalletId,
+        currency = summary.Currency,
+        available = summary.Available.ToString("F2", CultureInfo.InvariantCulture),
+        held = summary.Held.ToString("F2", CultureInfo.InvariantCulture)
+    });
+});
+
+app.MapGet("/api/customers/{customerId:guid}/transactions",
+    async (Guid customerId, int? limit, HttpRequest http, IWalletQueryService wallets) =>
+{
+    if (!TryGetCaller(http, out var caller)) return Results.StatusCode(StatusCodes.Status401Unauthorized);
+    if (caller != customerId) return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+    var lines = await wallets.GetHistoryAsync(customerId, limit ?? 50);
+    return Results.Ok(lines.Select(l => new
+    {
+        l.CreatedAt,
+        l.Type,
+        l.Bucket,
+        amount = l.Amount.ToString("F2", CultureInfo.InvariantCulture),
+        l.PaymentReference,
+        l.Status
+    }));
+});
+
+static IResult ToResult(VerificationException ex) => ex.Kind switch
+{
+    VerificationError.NotFound => Results.NotFound(new { error = ex.Message }),
+    VerificationError.Forbidden => Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden),
+    VerificationError.AlreadyVerified or VerificationError.AlreadyReviewed => Results.Conflict(new { error = ex.Message }),
+    _ => Results.BadRequest(new { error = ex.Message })
+};
+
+static object Describe(VerificationRequestInfo i) => new
+{
+    requestId = i.RequestId,
+    status = i.Status.ToString(),
+    reason = i.Reason,
+    requestedAt = i.RequestedAt,
+    reviewedAt = i.ReviewedAt
+};
+
+// the customer asks to be verified
+app.MapPost("/api/customers/{customerId:guid}/verification-requests",
+    async (Guid customerId, HttpRequest http, IVerificationService verification) =>
+{
+    if (!TryGetCaller(http, out var caller)) return Results.StatusCode(StatusCodes.Status401Unauthorized);
+    if (caller != customerId) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try { return Results.Ok(Describe(await verification.RequestAsync(customerId))); }
+    catch (VerificationException ex) { return ToResult(ex); }
+});
+
+// the customer reads the answer (and the reason if it was rejected)
+app.MapGet("/api/customers/{customerId:guid}/verification-requests/latest",
+    async (Guid customerId, HttpRequest http, IVerificationService verification) =>
+{
+    if (!TryGetCaller(http, out var caller)) return Results.StatusCode(StatusCodes.Status401Unauthorized);
+    if (caller != customerId) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var latest = await verification.GetLatestAsync(customerId);
+    return latest is null ? Results.NotFound(new { error = "No request yet." }) : Results.Ok(Describe(latest));
+});
+
+// the admin approves or rejects
+app.MapPost("/api/verification-requests/{requestId:guid}/approve",
+    async (Guid requestId, ReviewBody body, HttpRequest http, IVerificationService verification) =>
+{
+    if (!TryGetCaller(http, out var admin)) return Results.StatusCode(StatusCodes.Status401Unauthorized);
+    try { await verification.ApproveAsync(requestId, admin, body.Reason ?? ""); return Results.Ok(new { requestId, status = "Approved" }); }
+    catch (VerificationException ex) { return ToResult(ex); }
+});
+
+app.MapPost("/api/verification-requests/{requestId:guid}/reject",
+    async (Guid requestId, ReviewBody body, HttpRequest http, IVerificationService verification) =>
+{
+    if (!TryGetCaller(http, out var admin)) return Results.StatusCode(StatusCodes.Status401Unauthorized);
+    try { await verification.RejectAsync(requestId, admin, body.Reason ?? ""); return Results.Ok(new { requestId, status = "Rejected" }); }
+    catch (VerificationException ex) { return ToResult(ex); }
+});
 app.Run();
 
 
