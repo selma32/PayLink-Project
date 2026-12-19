@@ -69,7 +69,7 @@ public class AquaCoClient
 
         var code = Field(r, "ResultCode");
         var text = Field(r, "ResultText");
-        
+
         return code switch
         {
             "0" => new BillerResult(BillerOutcome.Success, amount, "EGP", Field(r, "TxnId")),
