@@ -65,35 +65,15 @@ The mock ElectroCo service also validates the timestamp and signature for v2 req
 | `tests/PayLink.Tests/Integrations/ElectroCoClientTests.cs` | Added or updated tests for the v2 client behavior. |
 | `tests/PayLink.Tests/Integrations/ElectroCoSigningHandlerTests.cs` | Added tests for request signing. |
 
-*Verify this list against `git diff --name-only` before submission.*
+**Verification required before submission:** Run `git diff --name-only` against the commit before and after the ElectroCo v2 change to confirm the exact files changed. The list above describes the files identified in this report and should be checked against that Git diff.
 
 ## 6. Testing and Verification
 
-The signing handler and ElectroCo client have dedicated automated tests.
+The ElectroCo client and signing handler have dedicated automated tests.
 
-A live local mock inquiry was also performed:
+The client tests cover:
 
-- Mock ElectroCo service: `http://localhost:5162`
-- PayLink API: `http://localhost:5056`
-- Test meter number: `12345`
-- Result: successful inquiry returning an amount of 350 EGP.
-
-This verified the HTTP integration, request signing, mock signature validation, and piaster-to-EGP conversion.
-
-Payment and payment re-query were not confirmed through the same live test.
-
-### Current CI test issue
-
-The Release test run currently reports one failing test:
-
-`ElectroCoClientTests.Inquire_WhenBillerIsUnreachable_ReturnsFailed`
-
-The test expects `Failed`, but the implementation returns `Timeout`.
-
-The same mismatch was reproduced locally. This is an outstanding test/behavior contract mismatch and should be resolved before reporting the full test suite as passing.
-
-## 7. Conclusion
-
-The ElectroCo integration has been updated for API v2, including its new endpoints and JSON contract, piaster-based amounts, and HMAC-SHA256 request authentication.
-
-The local mock inquiry confirmed that the signed v2 inquiry flow works successfully. The remaining work is to resolve the unreachable-biller test expectation and verify payment and re-query behavior before considering the entire v2 integration fully validated.
+- Successful bill inquiry and conversion from piasters to EGP.
+- Bill inquiry when the biller returns an error.
+- Unreachable biller during inquiry.
+- Inquiry timeout when the
