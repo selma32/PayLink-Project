@@ -1,0 +1,290 @@
+# Task 13 – Payment Lifecycle and Eight Hard Cases
+
+## 1. Introduction
+
+This report describes the PayLink payment lifecycle and documents the expected and tested behavior for eight important payment hard cases.
+
+The objective is to demonstrate that the payment processing module handles normal payment operations, failures, timeouts, duplicate requests, concurrent transactions, callbacks, and integration changes safely.
+
+The results below are based on the executed automated tests in the `PayLink.Tests` project.
+
+## 2. Payment Lifecycle
+
+The PayLink payment lifecycle consists of the following stages:
+
+### 2.1 Bill Inquiry
+The system retrieves the bill details from the selected biller using the appropriate biller adapter.
+
+### 2.2 Fee Calculation
+The system calculates the applicable transaction fee according to the configured fee rules.
+
+### 2.3 Fraud Checks
+The payment request passes through the fraud checking chain before processing continues.
+
+### 2.4 Idempotency Validation
+The system checks the idempotency key to prevent duplicate payment processing.
+
+- Repeating the same request with the same key and data returns the original payment.
+- Reusing the same key with different payment data is rejected.
+
+### 2.5 Funds Hold
+The system places a hold on the wallet for the total payment amount, including the bill amount and applicable fee.
+
+This prevents the customer from spending the reserved funds while the payment is being processed.
+
+### 2.6 Biller Submission
+The payment is submitted to the selected biller through its adapter.
+
+The payment transitions to `SentToBiller`.
+
+### 2.7 Payment Outcome Handling
+
+The system handles three main outcomes:
+
+| Biller Outcome | Payment Behavior |
+|---|---|
+| Confirmed Success | Payment becomes `Completed`. |
+| Confirmed Failure | Payment becomes `Failed`, then the held funds are released and the payment becomes `Refunded`. |
+| Timeout or Uncertain Result | Payment becomes `Unknown`, and the hold remains in place. |
+
+An `Unknown` payment is not treated as a confirmed failure and must not be automatically refunded.
+
+### 2.8 Re-query and Resolution
+
+For uncertain payments, the system follows the configured re-query schedule:
+
+- After 1 minute.
+- After 5 minutes.
+- After 15 minutes.
+
+The payment remains unresolved until the biller's actual result is confirmed.
+
+## 3. Payment State Safety
+
+The payment state machine protects the payment lifecycle by allowing only valid state transitions.
+
+Important behaviors include:
+
+- Funds are held before biller submission.
+- Successful payments are completed only after confirmation.
+- Confirmed failures release the held funds.
+- Unknown payments retain their holds until the outcome is confirmed.
+- Duplicate or conflicting callbacks do not incorrectly change completed payments.
+
+## 4. Eight Hard Cases and Test Results
+
+The following table summarizes the eight required hard cases and their executed automated test results.
+
+### Case 1 – Idempotent Payment Request
+
+**Expected Behavior:**
+Repeated requests with the same idempotency key and identical data must return the original payment. Reusing the key with different data must be rejected.
+
+**Tests:**
+- `Same_key_and_same_data_returns_the_original_payment`
+- `Same_key_with_different_amount_is_refused`
+- `Same_key_with_different_bill_reference_is_refused`
+
+**Actual Result: PASS**
+
+All three tests passed.
+
+The tests confirmed that:
+- Identical requests return the original payment.
+- Different amounts are rejected.
+- Different bill references are rejected.
+- Only one payment remains in the repository.
+
+**Evidence:** 3 passed, 0 failed.
+
+### Case 2 – Biller Timeout
+
+**Expected Behavior:**
+When the biller does not respond within the configured timeout, the payment must become `Unknown`. The wallet hold must remain in place, and the system must not charge or release the funds automatically.
+
+**Tests:**
+- `Timeout_makes_payment_unknown_and_keeps_hold`
+- `PayAsync_WhenBillerTimesOut_ShouldKeepHoldAndSetUnknown`
+
+**Actual Result: PASS**
+
+Both tests passed.
+
+The tests confirmed that:
+- The payment becomes `Unknown`.
+- No wallet charge occurs.
+- No wallet release occurs.
+- The processing notification is recorded.
+
+**Evidence:** 2 passed, 0 failed.
+
+### Case 3 – Confirmed Failed Payment
+
+**Expected Behavior:**
+When the biller explicitly refuses a payment, the system must record the failure, release the held amount, and notify the customer.
+
+**Test:**
+- `Refused_payment_releases_hold_and_becomes_refunded`
+
+**Actual Result: PASS**
+
+The test confirmed that:
+- The payment history records `Failed` followed by `Refunded`.
+- The held amount is released.
+- No wallet charge occurs.
+- The failure reason is recorded.
+- A failure notification is sent.
+
+The final payment status is `Refunded`.
+
+**Evidence:** 1 passed, 0 failed.
+
+### Case 4 – Concurrent Payments Against One Wallet
+
+**Expected Behavior:**
+When two payments attempt to reserve funds from the same wallet simultaneously, the system must prevent both transactions from reserving money that is not available.
+
+**Test:**
+- `Two_payments_at_the_same_moment_only_one_can_hold_the_money`
+
+**Actual Result: PASS**
+
+The test passed.
+
+It executes 20 rounds of concurrent payment attempts.
+
+For each round:
+- Two payments attempt to hold 352.50 EGP.
+- The wallet has an available balance of 500 EGP.
+- Exactly one payment successfully holds the funds.
+- The other payment receives an insufficient-funds result.
+- The wallet balance remains non-negative.
+
+**Evidence:** 1 passed, 0 failed.
+
+### Case 5 – Notification Delivery Failure
+
+**Expected Behavior:**
+If notification delivery fails, the system must retry sending the notification and eventually record whether delivery succeeded or failed.
+
+**Tests:**
+- `SendWithRetry_WhenAllAttemptsFail_MarksNotificationUndelivered`
+- `SendWithRetry_WhenRetrySucceeds_MarksNotificationDelivered`
+
+**Actual Result: PASS**
+
+Both tests passed.
+
+The tests confirmed that:
+- When all delivery attempts fail, the notification becomes `Undelivered`.
+- When a retry succeeds, the notification becomes `Delivered`.
+- The retry process correctly tracks the delivery attempts.
+
+**Evidence:** 2 passed, 0 failed.
+
+### Case 6 – Duplicate and Conflicting Callback
+
+**Expected Behavior:**
+The system must handle repeated callbacks safely and prevent conflicting callbacks from changing an already completed payment.
+
+**Tests:**
+- `SecondSuccessCallback_IsIgnoredAndLogged`
+- `FailedAfterCompleted_IsAConflict_AndChangesNothing`
+
+**Actual Result: PASS**
+
+Both tests passed.
+
+The tests confirmed that:
+
+- A second SUCCESS callback is classified as `Duplicate`.
+- The wallet is charged only once.
+- A FAILED callback received after a successful completion is classified as `Conflict`.
+- The payment remains `Completed`.
+- No additional wallet release occurs.
+- Callback interaction outcomes are recorded.
+
+**Evidence:** 2 passed, 0 failed.
+
+### Case 7 – Settlement / Reconciliation Difference
+
+**Expected Behavior:**
+The reconciliation process must identify settlement entries that cannot be matched with an existing payment and record them as reconciliation differences.
+
+**Test:**
+- `ProcessAsync_WhenEntryHasNoMatchingPayment_SavesUnknownEntryDifference`
+
+**Actual Result: PASS**
+
+The test passed.
+
+The test confirmed that:
+- An unmatched settlement entry is classified as `DifferenceType.UnknownEntry`.
+- The difference is stored in the database.
+- `PaymentId` remains null.
+- The settlement entry is linked to the recorded difference.
+- The settlement file's `DifferenceCount` becomes 1.
+
+**Evidence:** 1 passed, 0 failed.
+
+**Scope Note:** This test verifies unmatched settlement entries. It does not independently demonstrate every possible reconciliation discrepancy, such as an amount mismatch.
+
+### Case 8 – Adding a Dummy Biller Without Changing Other Modules
+
+**Expected Behavior:**
+The system should support adding a new biller adapter through the existing integration architecture without requiring changes to the payment processing flow.
+
+**Tests:**
+- `Pay_ReturnsSuccess_WithBillerReference`
+- `Inquire_ReturnsNotFound_ForEmptyAccount`
+- `Factory_FindsDummyAdapter_ByBillerCode`
+- `AddBillerAdapters_RegistersDummyAdapter_AndEachAdapterOnce`
+
+**Actual Result: PASS**
+
+All four tests passed.
+
+The tests confirmed that:
+- The dummy adapter can process a payment successfully.
+- It can handle an empty account inquiry.
+- The adapter factory can locate the dummy adapter by biller code.
+- Adapter registration does not create duplicate registrations when called more than once.
+
+**Evidence:** 4 passed, 0 failed.
+
+**Scope Note:** These tests demonstrate adapter extensibility and registration behavior. They do not independently verify every module in the application remains unchanged.
+
+## 5. Test Results Summary
+
+| Hard Case | Tests Executed | Passed | Failed | Result |
+|---|---:|---:|---:|---|
+| 1. Idempotent Payment Request | 3 | 3 | 0 | PASS |
+| 2. Biller Timeout | 2 | 2 | 0 | PASS |
+| 3. Confirmed Failed Payment | 1 | 1 | 0 | PASS |
+| 4. Concurrent Payments | 1 | 1 | 0 | PASS |
+| 5. Notification Delivery Failure | 2 | 2 | 0 | PASS |
+| 6. Duplicate / Conflicting Callback | 2 | 2 | 0 | PASS |
+| 7. Settlement / Reconciliation Difference | 1 | 1 | 0 | PASS |
+| 8. Dummy Biller Integration | 4 | 4 | 0 | PASS |
+| **Total** | **16** | **16** | **0** | **PASS** |
+
+All 16 selected automated test executions passed with zero failures.
+
+## 6. Conclusion
+
+The executed tests demonstrate that the PayLink payment processing module handles the eight required hard cases successfully.
+
+The tested behaviors include:
+
+- Idempotent payment processing.
+- Safe handling of biller timeouts.
+- Releasing funds after confirmed payment failures.
+- Preventing overspending during concurrent wallet operations.
+- Notification retry and delivery tracking.
+- Safe handling of duplicate and conflicting callbacks.
+- Recording unmatched settlement entries.
+- Extending biller integrations through the adapter architecture.
+
+These results provide evidence of payment lifecycle safety, consistency, and integration extensibility.
+
+The results represent the tested scenarios and should not be interpreted as proof that every possible production failure scenario has been covered.
