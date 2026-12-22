@@ -88,8 +88,8 @@ public class PaymentRequeryScheduler : BackgroundService
                     "Re-query failed for payment {PaymentId}.",
                     payment.Id);
 
-                // Retry only if the payment is still Unknown.
-                if (payment.Status == PaymentState.Unknown)
+                // Retry only if the payment still has no final answer.
+                if (payment.Status is PaymentState.Unknown or PaymentState.SentToBiller)
                     ScheduleNextAttempt(payment);
 
                 repository.Update(payment);

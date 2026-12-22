@@ -45,8 +45,8 @@ public class FraudContextProvider(AppDbContext db) : IFraudContextProvider
             PaymentState.Completed
         };
 
-        // Calculate today's total without the current payment
-        var todayTotal = await db.Payments
+        // The current payment is already saved when this runs, so this sum includes it
+        var totalWithCurrent = await db.Payments
             .AsNoTracking()
             .Where(p =>
                 p.CustomerId == customerId &&
@@ -55,7 +55,10 @@ public class FraudContextProvider(AppDbContext db) : IFraudContextProvider
                 billableStates.Contains(p.Status))
             .SumAsync(p => (decimal?)p.BillAmount, ct) ?? 0m;
 
-        // Count payments created during the last 60 seconds
+        // DailyLimitRule adds billAmount itself, so take the current payment out here
+        var todayTotal = Math.Max(totalWithCurrent - billAmount, 0m);
+
+        // Count payments created during the last 60 seconds, including the current one
         var recentPaymentCount = await db.Payments
             .AsNoTracking()
             .CountAsync(p =>
@@ -63,10 +66,6 @@ public class FraudContextProvider(AppDbContext db) : IFraudContextProvider
                 p.CreatedAt >= now.AddSeconds(-60) &&
                 p.CreatedAt <= now,
                 ct);
-
-        // Include the current payment once
-        // The current payment is not yet stored in AppDbContext.
-        recentPaymentCount++;
 
         // Build the fraud context
         return new FraudContext(

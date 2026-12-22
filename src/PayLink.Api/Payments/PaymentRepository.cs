@@ -36,14 +36,19 @@ public class PaymentRepository : IPaymentRepository
         _db.SaveChanges();
     }
 
-    // Retrieves Unknown payments that need a re-query schedule or are due for re-query.
+    // Retrieves payments that need a re-query schedule or are due for re-query:
+    // Unknown ones, and ones left in SentToBiller (lost callback, failed call or crash).
     public async Task<List<Payment>> GetPaymentsDueForRequeryAsync(
         DateTime utcNow,
         CancellationToken cancellationToken = default)
     {
+        // Give the normal request or callback one minute before stepping in.
+        var staleBefore = utcNow.AddMinutes(-1);
+
         return await _db.Payments
             .Where(p =>
-                p.Status == PaymentState.Unknown &&
+                (p.Status == PaymentState.Unknown ||
+                 (p.Status == PaymentState.SentToBiller && p.UpdatedAt <= staleBefore)) &&
                 p.RequeryCount < 3 &&
                 (p.NextRequeryAt == null || p.NextRequeryAt <= utcNow))
             .ToListAsync(cancellationToken);

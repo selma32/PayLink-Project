@@ -1,5 +1,4 @@
 using PayLink.Api.Fees;
-using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using PayLink.Api.Data;
@@ -74,7 +73,7 @@ builder.Services.Configure<FraudSettings>(
     builder.Configuration.GetSection("Fraud"));
 builder.Services.AddScoped<FraudHandler>(sp =>
     FraudChainBuilder.Build(
-        sp.GetRequiredService<IOptions<FraudSettings>>().Value,
+        sp.GetRequiredService<SettingsService>().LoadFraudSettings(),
         sp.GetRequiredService<IAccountBlocker>()));
 builder.Services.AddScoped<AuditWriter>();
 builder.Services.AddScoped<IWalletService, WalletService>();
