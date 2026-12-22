@@ -6,7 +6,11 @@ using PayLink.Api.Fraud;
 
 namespace PayLink.Api.Fees;
 
-public class SettingsService(AppDbContext db, AuditWriter audit, IOptions<FeeSettings> feeDefaults)
+public class SettingsService(
+    AppDbContext db,
+    AuditWriter audit,
+    IOptions<FeeSettings> feeDefaults,
+    IOptions<FraudSettings>? fraudDefaults = null)
 {
     // The values an admin may change: (smallest, largest, whole numbers only)
     private static readonly Dictionary<string, (decimal Min, decimal Max, bool Whole)> Rules = new()
@@ -91,10 +95,25 @@ public class SettingsService(AppDbContext db, AuditWriter audit, IOptions<FeeSet
 
     public FraudSettings LoadFraudSettings()
     {
-        var settings = new FraudSettings();
+        var settings = DefaultFraudSettings();
         foreach (var row in Overrides("limit."))
             Apply(settings, row.SettingKey["limit.".Length..], row.SettingValue);
         return settings;
+    }
+
+    // A fresh copy of the configured limits, so admin edits never change the shared options object.
+    private FraudSettings DefaultFraudSettings()
+    {
+        var source = fraudDefaults?.Value ?? new FraudSettings();
+        return new FraudSettings
+        {
+            MinPayment = source.MinPayment,
+            MaxPayment = source.MaxPayment,
+            DailyLimitBasic = source.DailyLimitBasic,
+            DailyLimitVerified = source.DailyLimitVerified,
+            VelocityMaxPayments = source.VelocityMaxPayments,
+            BlockMinutes = source.BlockMinutes
+        };
     }
 
     private List<SystemSetting> Overrides(string prefix)
@@ -107,7 +126,7 @@ public class SettingsService(AppDbContext db, AuditWriter audit, IOptions<FeeSet
     private string DefaultValue(string key)
     {
         var name = key[(key.IndexOf('.') + 1)..];
-        object source = key.StartsWith("fee.") ? feeDefaults.Value : new FraudSettings();
+        object source = key.StartsWith("fee.") ? feeDefaults.Value : DefaultFraudSettings();
         var value = source.GetType().GetProperty(name)!.GetValue(source);
         return Convert.ToString(value, CultureInfo.InvariantCulture)!;
     }
