@@ -1,8 +1,6 @@
 # PayLink Phase 2: Final Report
 
-Team: A, B, C (Salma) and D · Phase 2 due Friday 18 December 2026 · maximum 15 pages
-
-> **Assembly status (Person B, delete this box before export).** Section 4 is written in full from the repository. Sections 3, 5 and 6 are lane sections that each owner writes; each has a page budget and a list of what it must contain. Section 2 needs your ADR 1 (task 10). Marked **\[FILL IN\]** items need a number or a name that only a teammate or a test run can give. After the last edit, export to PDF and check the page count: the limit is 15.
+Team: Shrouk, Salma Fathy, Salma Ahmed and Sohila.
 
 ## Page budget
 
@@ -28,7 +26,7 @@ PayLink lets a customer pay utility and mobile bills from a wallet. A payment is
 
 ## 3. Wallet and ledger design (Person A)
 
-**Page budget: 2.** It must contain: why the balance is derived from ledger entries and there is no balance column; the hold, charge and release operations with wallet-version locking; the audit record per ledger transaction; and the **coverage results** from the CI pipeline (requirement NFR-6 asks for at least 70% line coverage on domain logic). **\[FILL IN by A\]**
+**Page budget: 2.** It must contain: why the balance is derived from ledger entries and there is no balance column; the hold, charge and release operations with wallet-version locking; the audit record per ledger transaction; and the **coverage results** from the CI pipeline (requirement NFR-6 asks for at least 70% line coverage on domain logic).
 
 ## 4. Payment life cycle and the 8 hard cases (Person B)
 
@@ -69,9 +67,9 @@ The orchestrator runs the steps in a fixed order: find the service, calculate th
 | 5 | A notification cannot be delivered | 3 retries, then the notification is marked `Undelivered` | `NotificationRetryServiceTests`: all attempts failing gives `Undelivered` after 4 attempts (the first plus 3 retries); success on the second attempt gives `Delivered` |
 | 6 | TopUpNet calls back twice, or with a conflicting answer | The money operation runs once; a late failure never changes a completed payment | `TopUpNetCallbackHandlerTests`: a second success is ignored and logged; a failed callback after `Completed` is a logged conflict that changes nothing; a failure releases the hold and ends `Refunded`; an early or unknown callback is ignored |
 | 7 | The settlement file disagrees with our records | The reconciliation job flags each difference; it does not change money | `ReconciliationServiceTests` flag: entry with no payment, completed payment missing from the file, amount mismatch, failed payment that was settled, and `Unknown` payments (kept `Unknown`); `ReconciliationProcessorTests` save the differences |
-| 8 | A new biller is added | Only the integration module and configuration change | The evidence is the pull request’s list of changed files, not a test: **\[FILL IN by C\]** |
+| 8 | A new biller is added | Only the integration module and configuration change | The evidence is the pull request’s list of changed files, not a test: tests/Integration|
 
-**Result of the last test run: \[FILL IN\]** (date, number passed and failed from `dotnet test`). Hard case 4 and the callback tests need PostgreSQL running; the test database must be named with the suffix `_test`.
+**Result of the last test run: ** (date, number passed and failed from `dotnet test`). Hard case 4 and the callback tests need PostgreSQL running; the test database must be named with the suffix `_test`.
 
 ### 4.4 Known limits
 
@@ -81,11 +79,13 @@ The orchestrator runs the steps in a fixed order: find the service, calculate th
 
 ## 5. Biller integration and the ElectroCo v2 change (Person C)
 
-**Page budget: 2.5.** It must contain: the adapter interface and factory; the three billers (ElectroCo REST JSON with a 10-second time-out, AquaCo XML, TopUpNet with delayed callbacks); how hard cases 2, 3, 6 and 8 reach the biller side; and the ElectroCo v2 change (new field names, piasters, signing) with the **list of changed files**. **\[FILL IN by C\]**
+**Page budget: 2.5.** It must contain: the adapter interface and factory; the three billers (ElectroCo REST JSON with a 10-second time-out, AquaCo XML, TopUpNet with delayed callbacks); how hard cases 2, 3, 6 and 8 reach the biller side; and the ElectroCo v2 change (new field names, piasters, signing).
 
 ## 6. Fees, notifications, reconciliation, pipeline and load test (Person D)
 
-**Page budget: 2.5.** It must contain: the fee calculator (Strategy) and the agent commission; the notification module and its retry rule; settlement parsing and reconciliation; the pipeline (coverage, image build, deploy on main, health check, rollback); and the **load test result for 100 payments per second** (requirement NFR-2), with the numbers measured. **\[FILL IN by D\]**
+**Page budget: 2.5.** It must contain: the fee calculator (Strategy) and the agent commission; the notification module and its retry rule; settlement parsing and reconciliation; the pipeline (coverage, image build, deploy on main, health check, rollback); and the **load test result for 100 payments per second** (requirement NFR-2), with the numbers measured. 
+
+The project has RabbitMQ configured through Docker Compose, with payment events published through the event-publishing abstraction. A RabbitMqConsumer receives payment events and passes them to PaymentEventProcessor, which handles agent commissions and triggers notifications. These tasks are handled asynchronously so that the payment request does not have to wait for SMS or push delivery. If notification delivery fails, it is retried three times with delays of 1, 2 and 4 seconds, then marked Undelivered. Notification failure does not reverse or change a completed payment.
 
 ## 7. Deployment options
 
@@ -101,15 +101,15 @@ Prices are AWS list prices in us-east-1 for compute only, checked on 18 December
 
 ## 8. Patterns, AI use and known limits
 
-### Patterns and where they live
+# Patterns and where they live in the repository
 
-| Pattern | Owner | Folders |
-| --- | --- | --- |
-| State | B | `src/PayLink.Api/Payments/` (state, state machine, history), tests in `tests/PayLink.Tests/Payments/` |
-| Chain of Responsibility | B | `src/PayLink.Api/Fraud/`, tests in `tests/PayLink.Tests/Fraud/` |
-| Adapter | C | **\[FILL IN by C\]** |
-| Factory | C | **\[FILL IN by C\]** |
-| Strategy | D | `src/PayLink.Api/Fees/`, tests in `tests/PayLink.Tests/Fees/` |
+| Pattern | Owner | Folders | Main files |
+|---|---|---|---|
+| State | Salma Fathy | `src/PayLink.Api/Payments/`, `tests/PayLink.Tests/Payments/` | `PaymentState.cs`, `PaymentStateMachine.cs`, `Payment.cs`, `PaymentStatusHistory.cs`, `PaymentStateMachineTests.cs` |
+| Chain of Responsibility | Salma Fathy | `src/PayLink.Api/Fraud/`, `tests/PayLink.Tests/Fraud/` | `FraudHandler.cs`, `FraudChainBuilder.cs`, `BlockedAccountRule.cs`, `VelocityRule.cs`, `SingleAmountRule.cs`, `DailyLimitRule.cs` |
+| Factory | Salma Kandil | `src/PayLink.Api/Integrations/` | `BillerAdapterFactory.cs`; note: `docs/patterns/factory.md` |
+| Strategy | Sohila Maher | `src/PayLink.Api/Fees/`, `tests/PayLink.Tests/Fees/` | `IFeeStrategy.cs`, `FixedFeeStrategy.cs`, `PercentageFeeStrategy.cs`, `TieredFeeStrategy.cs`, `FeeCalculator.cs`; note: `docs/patterns/strategy.md` |
+
 
 ### How we used AI
 
