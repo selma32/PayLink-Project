@@ -38,6 +38,8 @@ app.MapGet("/topups/{reference}", (string reference) =>
         : Results.NotFound()
 );
 
+app.MapGet("/health", () => Results.Ok("healthy"));
+
 app.Run();
 
 static async Task SendCallbacksAsync(IHttpClientFactory factory, ILogger log, TopupRecord rec,

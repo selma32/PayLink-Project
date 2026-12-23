@@ -1,70 +1,103 @@
-@PayLink_Api_HostAddress = http://localhost:5056
-@Mock_ElectroCo_HostAddress = http://localhost:5162
-@Mock_AquaCo_HostAddress = http://localhost:5022
-@Mock_MockTopUpNet_HostAddress = http://localhost:5299
+@PayLink_Api = http://localhost:8080
+@Mock_ElectroCo = http://localhost:5162
+@Mock_AquaCo = http://localhost:5022
+@Mock_TopUpNet = http://localhost:5299
+
+
+### ======================== health checks ========================
+
+### Check PayLink_Api mock service
+GET {{PayLink_Api}}/health
+
+### Check ElectroCo mock service
+GET {{Mock_ElectroCo}}/health
+
+### Check AquaCo mock service
+GET {{Mock_AquaCo}}/health
+
+### Check TopUpNet mock service
+GET {{Mock_TopUpNet}}/health
 
 
 
-### Get weather forecast
-GET {{PayLink_Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### ======================== Billers and services ========================
+
+### Get all registered billers
+GET {{PayLink_Api}}/api/billers
+
+###
+### Get service details (replace with the desired service ID)
+GET {{PayLink_Api}}/api/billers/services/5e000000-0000-0000-0000-000000000003
 
 
-### Create a new biller
-POST {{PayLink_Api_HostAddress}}/api/admin/billers
+
+### ======================== Wallet and top ups ========================
+
+### Check the demo customer's wallet balance
+GET {{PayLink_Api}}/api/customers/c0000000-0000-0000-0000-000000000001/wallet
+X-User-Id: c0000000-0000-0000-0000-000000000001
+
+
+### Top up the customer's wallet
+POST {{PayLink_Api}}/api/topups
 Content-Type: application/json
-X-Admin-Id: <ADMIN_ID>
+Idempotency-Key: electroco-wallet-topup-test-001
 
 {
-    "Code": "ECO04",
-    "Name": "ElectroCo",
-    "Category": "Electricity",
-    "IntegrationType": "RestJson",
-    "BaseUrl": "https://electroco.com/api",
-    "TimeoutSeconds": 10,
-    "Reason": "Integration with ElectroCo for electricity bill payments"
+    "customerId": "c0000000-0000-0000-0000-000000000001",
+    "source": "SimulatedCard",
+    "amount": 500,
+    "agentId": null,
+    "cardNumber": "4242424242424242"
 }
 
 
-### Create a new service for a biller
-POST {{PayLink_Api_HostAddress}}/api/admin/billers/2fb98195-ab00-49f2-8dcb-c502eb48cc36/services
+### Create TopUpNet payment
+POST {{PayLink_Api}}/api/payments
 Content-Type: application/json
-X-Admin-Id: <ADMIN_ID>
+Idempotency-Key: topup-hardcase-006-001
 
 {
-    "Name": "Electricity Bill",
-    "MinAmount": 5,
-    "MaxAmount": 10000,
-    "Fields": [
-        {
-            "Name": "meter_number",
-            "FieldType": "String",
-            "IsRequired": true,
-            "DisplayOrder": 1
-        }
-    ],
-    "Reason": "Adding electricity bill service"
+  "customerId": "c0000000-0000-0000-0000-000000000001",
+  "serviceId": "5e000000-0000-0000-0000-000000000003",
+  "idempotencyKey": "topup-hardcase-006-001",
+  "billAmount": 100,
+  "billReference": "01012345678"
 }
 
 
-### Get all billers
-GET {{PayLink_Api_HostAddress}}/api/billers
+
+### ======================== Payment ========================
+
+### Inquire about the electricity bill through PayLink
+POST {{PayLink_Api}}/api/payments/inquiry
+Content-Type: application/json
+
+{
+    "serviceId": "5e000000-0000-0000-0000-000000000001",
+    "accountNumber": "12345"
+}
 
 
-### One service with its fields
-GET {{PayLink_Api_HostAddress}}/api/billers/services/2874b7fb-3d90-4366-bdb2-60aab0129a01
+### Pay the electricity bill through PayLink
+POST {{PayLink_Api}}/api/payments
+Content-Type: application/json
+Idempotency-Key: electroco-meter-12345-test-002
+
+{
+    "customerId": "c0000000-0000-0000-0000-000000000001",
+    "serviceId": "5e000000-0000-0000-0000-000000000001",
+    "idempotencyKey": "electroco-meter-12345-test-002",
+    "billAmount": 350,
+    "billReference": "12345"
+}
 
 
 
+### ======================== AquaCo - SOAP INTEGRATION TESTS ========================
 
-### --------------------- Electro Co ---------------------
-
-
-### --------------------- Aqua Co ---------------------
-GET {{Mock_AquaCo_HostAddress}}/health
-
-### Inquiry (takes 2-4 s)
-POST {{Mock_AquaCo_HostAddress}}/aquaco
+### Inquire about a water bill directly through the AquaCo mock
+POST {{Mock_AquaCo}}/aquaco
 Content-Type: text/xml
 
 <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:aq="http://aquaco.example/water">
@@ -73,8 +106,9 @@ Content-Type: text/xml
   </soap:Body>
 </soap:Envelope>
 
-### Overpayment, expect AQ-201
-POST {{Mock_AquaCo_HostAddress}}/aquaco?delay=0
+
+### Test AquaCo overpayment validation
+POST {{Mock_AquaCo}}/aquaco?delay=0
 Content-Type: text/xml
 
 <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:aq="http://aquaco.example/water">
@@ -82,42 +116,46 @@ Content-Type: text/xml
     <aq:PayBillRequest>
       <aq:AccountNo>W-1001</aq:AccountNo>
       <aq:PaymentRef>P-1</aq:PaymentRef>
-      <aq:PaidAmount>200.00</aq:PaidAmount>
+      <aq:PaidAmount>200</aq:PaidAmount>
     </aq:PayBillRequest>
   </soap:Body>
 </soap:Envelope>
 
 
-### --------------------- TopUpNet ---------------------
 
-POST {{Mock_MockTopUpNet_HostAddress}}/topups
+### ======================== TOPUPNET - TOP-UP CALLBACK TESTS ========================
+
+### Successful mobile top-up
+POST {{Mock_TopUpNet}}/topups
 Content-Type: application/json
 
 {
-  "reference": "TOPUP001",
-  "phoneNumber": "01012345678",
-  "amount": 100,
-  "callbackUrl": "http://localhost:5056/api/callbacks/topupnet"
+    "reference": "",
+    "phoneNumber": "01012345678",
+    "amount": 100,
+    "callbackUrl": "http://api:8080/api/callbacks/topupnet"
 }
 
-###
-POST {{Mock_MockTopUpNet_HostAddress}}/topups?delay=5&fail=true
+
+### Failed mobile top-up
+POST {{Mock_TopUpNet}}/topups?delay=5&fail=true
 Content-Type: application/json
 
 {
-  "reference": "TOPUP002",
-  "phoneNumber": "01012345678",
-  "amount": 100,
-  "callbackUrl": "http://localhost:5056/api/callbacks/topupnet"
+    "reference": "",
+    "phoneNumber": "01012345678",
+    "amount": 100,
+    "callbackUrl": "http://api:8080/api/callbacks/topupnet"
 }
 
-### Duplicate callback (Hard Case 6)
-POST {{Mock_MockTopUpNet_HostAddress}}/topups?delay=5&duplicate=true
+
+### Duplicate callback handling (Hard Case 6)
+POST {{Mock_TopUpNet}}/topups?delay=5&duplicate=true
 Content-Type: application/json
 
 {
-  "reference": "TOPUP003",
-  "phoneNumber": "01012345678",
-  "amount": 100,
-  "callbackUrl": "http://localhost:5056/api/callbacks/topupnet"
+    "reference": "",
+    "phoneNumber": "01012345678",
+    "amount": 100,
+    "callbackUrl": "http://api:8080/api/callbacks/topupnet"
 }

@@ -64,6 +64,7 @@ app.MapGet("/v2/payments/{reference}", (string reference) =>
         ? Results.Ok(new { receipt_no = rec.ReceiptNo, payment_status = rec.Status })
         : Results.NotFound());
 
+app.MapGet("/health", () => Results.Ok("healthy"));
 
 app.Run();
 
